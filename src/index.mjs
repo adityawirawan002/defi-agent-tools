@@ -5,15 +5,17 @@
  * prediction market workflows across Vercel AI SDK, OpenAI Node SDK,
  * Anthropic SDK, and LangChain.js.
  *
- * Backing keyless Streamable HTTP MCP 2025-03-26 endpoints:
+ * Backing keyless Cloudflare Worker endpoints (MCP 2025-03-26 + JSON REST):
  * - Polymarket CLOB V2 (Sharp): https://sharp.monis.dpdns.org/mcp
+ * - Polymarket Perps (89 markets) & 8-Venue FundingRadar: https://funding.monis.dpdns.org
+ * - Polymarket vs Kalshi CrossArb: https://arb.monis.dpdns.org
  * - Solana Rug-Shield + Jupiter Ultra V2: https://swap.monis.dpdns.org/mcp
  * - 59-Chain AgentRoute Swap & Bridge: https://route.monis.dpdns.org/mcp
  *
  * Private keys are never accepted, transmitted, or stored by this package.
  */
 
-export const PACKAGE_VERSION = "1.0.0";
+export const PACKAGE_VERSION = "1.1.0";
 
 export const DEFAULT_SHARP_MCP_URL =
   (typeof process !== "undefined" && process.env?.SHARP_MCP_URL) ||
@@ -26,6 +28,14 @@ export const DEFAULT_SWAP_MCP_URL =
 export const DEFAULT_ROUTE_MCP_URL =
   (typeof process !== "undefined" && process.env?.ROUTE_MCP_URL) ||
   "https://route.monis.dpdns.org/mcp";
+
+export const DEFAULT_FUNDING_API_URL =
+  (typeof process !== "undefined" && process.env?.FUNDING_API_URL) ||
+  "https://funding.monis.dpdns.org";
+
+export const DEFAULT_ARB_API_URL =
+  (typeof process !== "undefined" && process.env?.ARB_API_URL) ||
+  "https://arb.monis.dpdns.org";
 
 export const POLYMARKET_BUILDER_CODE =
   "0xa5fb30003b1d2a747f6bfe19a75976b0ef9641641d351e20ee205c81adad1a88";
@@ -202,6 +212,99 @@ export async function callMcpTool(endpoint, toolName, args = {}, options = {}) {
     return /** @type {Record<string, unknown>} */ (parsedPayload);
   }
   return { data: parsedPayload };
+}
+
+/**
+ * Resolve a REST endpoint URL from either a base host URL or a full path override.
+ * @param {string} baseOrFull
+ * @param {string} suffixPath
+ * @returns {string}
+ */
+function resolveRestUrl(baseOrFull, suffixPath) {
+  const clean = String(baseOrFull).replace(/\/+$/, "");
+  if (clean.endsWith(suffixPath)) {
+    return clean;
+  }
+  return `${clean}${suffixPath}`;
+}
+
+/**
+ * Invoke a keyless JSON REST GET endpoint with query parameters.
+ *
+ * @param {string} url
+ * @param {Record<string, unknown>} [query]
+ * @param {{ timeoutMs?: number, fetchImpl?: typeof fetch }} [options]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function callJsonApi(url, query = {}, options = {}) {
+  const fetchFn = options.fetchImpl ?? globalThis.fetch;
+  if (typeof fetchFn !== "function") {
+    throw new DeFiToolError(
+      "Global fetch is unavailable. Use Node.js >=18.17 or pass options.fetchImpl."
+    );
+  }
+
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(dropNil(query))) {
+    if (typeof v === "boolean") {
+      search.set(k, v ? "true" : "false");
+    } else if (String(v).trim() !== "") {
+      search.set(k, String(v));
+    }
+  }
+  const qs = search.toString();
+  const targetUrl = qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  let response;
+  try {
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(timeoutMs)
+        : undefined;
+    response = await fetchFn(targetUrl, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "User-Agent": USER_AGENT,
+      },
+      signal,
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new DeFiToolError(`Network error calling ${targetUrl}: ${reason}`);
+  }
+
+  const rawText = await response.text();
+  if (!response.ok) {
+    throw new DeFiToolError(
+      `HTTP ${response.status} calling ${targetUrl}: ${rawText.slice(0, 300)}`,
+      { statusCode: response.status, payload: rawText }
+    );
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new DeFiToolError(
+      `Invalid JSON from ${targetUrl}: ${rawText.slice(0, 200)}`,
+      { statusCode: response.status, payload: rawText }
+    );
+  }
+
+  if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+    if (parsed.ok === false) {
+      const detail =
+        typeof parsed.error === "string" ? parsed.error : JSON.stringify(parsed);
+      throw new DeFiToolError(`API error from ${targetUrl}: ${detail}`, {
+        statusCode: response.status,
+        payload: parsed,
+      });
+    }
+    return /** @type {Record<string, unknown>} */ (parsed);
+  }
+  return { data: parsed };
 }
 
 // ---------------------------------------------------------------------------
@@ -420,6 +523,42 @@ export async function agentRouteBridgeQuote(params, options = {}) {
     },
     options
   );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Polymarket Perps Funding, 8-Venue Perp Funding Arb & Poly vs Kalshi Arb
+// ---------------------------------------------------------------------------
+
+export async function polymarketPerpsFunding(params = {}, options = {}) {
+  const category = pick(params, "category");
+  const sort = pick(params, "sort");
+  const symbol = pick(params, "symbol");
+  const limit = pick(params, "limit");
+  const url = resolveRestUrl(
+    options.endpoint ?? DEFAULT_FUNDING_API_URL,
+    "/api/polymarket-perps"
+  );
+  return callJsonApi(url, { category, sort, symbol, limit }, options);
+}
+
+export async function perpFundingArb(params = {}, options = {}) {
+  const symbol = pick(params, "symbol");
+  const dexOnly = pick(params, "dexOnly", "dex_only");
+  const limit = pick(params, "limit");
+  const url = resolveRestUrl(
+    options.endpoint ?? DEFAULT_FUNDING_API_URL,
+    "/api/opportunities"
+  );
+  return callJsonApi(url, { symbol, dexOnly, limit }, options);
+}
+
+export async function polymarketKalshiArb(params = {}, options = {}) {
+  const limit = pick(params, "limit");
+  const url = resolveRestUrl(
+    options.endpoint ?? DEFAULT_ARB_API_URL,
+    "/api/spreads"
+  );
+  return callJsonApi(url, { limit }, options);
 }
 
 // ---------------------------------------------------------------------------
@@ -828,6 +967,82 @@ export const TOOL_SPECS = Object.freeze([
       additionalProperties: false,
     },
   },
+  {
+    name: "polymarketPerpsFunding",
+    rail: "funding",
+    description:
+      "Scan live Polymarket Perpetuals (89 markets across pre_ipo, commodity/GPU, equity, index, crypto) for 1h funding APR, open interest USD, mark/index price, and long/short positioning.",
+    parameters: {
+      type: "object",
+      properties: {
+        category: {
+          type: "string",
+          enum: ["all", "pre_ipo", "commodity", "equity", "index", "crypto"],
+          description: "Optional Polymarket Perps category filter.",
+        },
+        sort: {
+          type: "string",
+          enum: ["apr", "oi"],
+          description: "Sort markets by absolute funding APR ('apr') or open interest USD ('oi').",
+        },
+        symbol: {
+          type: "string",
+          description: "Optional market symbol or base asset filter (e.g. 'OPENAI', 'H100-USD', 'BTC').",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Maximum Polymarket Perps markets to return (1-100).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "perpFundingArb",
+    rail: "funding",
+    description:
+      "Scan live 8-venue perpetual funding-rate arbitrage opportunities (Hyperliquid, Binance, Bybit, Lighter, dYdX v4, Aster, Gate.io, Polymarket Perps) with 7-day fee-amortized net APR and DEX-only filtering.",
+    parameters: {
+      type: "object",
+      properties: {
+        symbol: {
+          type: "string",
+          description: "Optional normalized base symbol filter (e.g. 'BTC', 'ETH', 'SOL').",
+        },
+        dexOnly: {
+          type: "boolean",
+          description: "When true, restrict both long and short legs to non-custodial perp DEXs.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Maximum cross-venue funding opportunities to return (1-100).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "polymarketKalshiArb",
+    rail: "crossarb",
+    description:
+      "Scan live cross-venue Polymarket vs Kalshi (+ Limitless Base) prediction market arbitrage & spread divergences with exact Kalshi fee net edge and resolution-risk notes.",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Maximum matched Polymarket vs Kalshi spread opportunities to return (1-100).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ]);
 
 /** OpenAI Node SDK / Chat Completions tool definitions. */
@@ -867,6 +1082,9 @@ export const TOOL_FUNCTIONS = Object.freeze({
   solanaSafeSwapPlan,
   agentRouteQuote,
   agentRouteBridgeQuote,
+  polymarketPerpsFunding,
+  perpFundingArb,
+  polymarketKalshiArb,
 });
 
 const TOOL_NAME_ALIASES = Object.freeze({
@@ -889,6 +1107,12 @@ const TOOL_NAME_ALIASES = Object.freeze({
   agentroute_bridge_quote: "agentRouteBridgeQuote",
   agent_route_bridge_quote: "agentRouteBridgeQuote",
   get_cross_chain_bridge_quote: "agentRouteBridgeQuote",
+  polymarket_perps_funding: "polymarketPerpsFunding",
+  get_polymarket_perps_funding: "polymarketPerpsFunding",
+  perp_funding_arb: "perpFundingArb",
+  get_top_funding_arbs: "perpFundingArb",
+  polymarket_kalshi_arb: "polymarketKalshiArb",
+  get_cross_venue_arbs: "polymarketKalshiArb",
 });
 
 /**
@@ -958,13 +1182,13 @@ export async function dispatchTool(name, args = {}, options = {}) {
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string }
+ *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
  * }} [zodOrSchemaHelper]
  * @param {{
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string }
+ *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
  * }} [extraOptions]
  */
 export function createVercelAiTools(zodOrSchemaHelper, extraOptions = {}) {
@@ -1010,7 +1234,7 @@ export function createVercelAiTools(zodOrSchemaHelper, extraOptions = {}) {
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string }
+ *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
  * }} [options]
  */
 export function createLangChainTools(toolFactory, options = {}) {

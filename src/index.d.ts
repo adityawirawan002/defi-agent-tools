@@ -2,10 +2,12 @@ export declare const PACKAGE_VERSION: string;
 export declare const DEFAULT_SHARP_MCP_URL: string;
 export declare const DEFAULT_SWAP_MCP_URL: string;
 export declare const DEFAULT_ROUTE_MCP_URL: string;
+export declare const DEFAULT_FUNDING_API_URL: string;
+export declare const DEFAULT_ARB_API_URL: string;
 export declare const POLYMARKET_BUILDER_CODE: string;
 export declare const SOLANA_REFERRAL_ACCOUNT: string;
 
-export type ToolRail = "polymarket" | "solana" | "agentroute";
+export type ToolRail = "polymarket" | "solana" | "agentroute" | "funding" | "crossarb";
 
 export type ToolName =
   | "polymarketWhales"
@@ -17,7 +19,10 @@ export type ToolName =
   | "solanaSwapQuote"
   | "solanaSafeSwapPlan"
   | "agentRouteQuote"
-  | "agentRouteBridgeQuote";
+  | "agentRouteBridgeQuote"
+  | "polymarketPerpsFunding"
+  | "perpFundingArb"
+  | "polymarketKalshiArb";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -167,6 +172,24 @@ export interface AgentRouteBridgeQuoteParams {
   provider?: "relay" | "debridge" | "across" | "mayan" | "lifi" | "auto";
 }
 
+export interface PolymarketPerpsFundingParams {
+  category?: "all" | "pre_ipo" | "commodity" | "equity" | "index" | "crypto" | string;
+  sort?: "apr" | "oi" | string;
+  symbol?: string;
+  limit?: number;
+}
+
+export interface PerpFundingArbParams {
+  symbol?: string;
+  dexOnly?: boolean;
+  dex_only?: boolean;
+  limit?: number;
+}
+
+export interface PolymarketKalshiArbParams {
+  limit?: number;
+}
+
 export interface JsonSchemaObject {
   type: "object";
   properties: Record<string, Record<string, unknown>>;
@@ -204,6 +227,8 @@ export interface AdapterEndpoints {
   polymarket?: string;
   solana?: string;
   agentroute?: string;
+  funding?: string;
+  crossarb?: string;
 }
 
 export interface VercelAiToolsOptions<TSchema = JsonSchemaObject> {
@@ -239,6 +264,12 @@ export declare function callMcpTool(
   endpoint: string,
   toolName: string,
   args?: JsonObject,
+  options?: Omit<CallOptions, "endpoint">
+): Promise<JsonObject>;
+
+export declare function callJsonApi(
+  url: string,
+  query?: JsonObject,
   options?: Omit<CallOptions, "endpoint">
 ): Promise<JsonObject>;
 
@@ -292,6 +323,21 @@ export declare function agentRouteBridgeQuote(
   options?: CallOptions
 ): Promise<JsonObject>;
 
+export declare function polymarketPerpsFunding(
+  params?: PolymarketPerpsFundingParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function perpFundingArb(
+  params?: PerpFundingArbParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function polymarketKalshiArb(
+  params?: PolymarketKalshiArbParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
 export declare const TOOL_SPECS: readonly ToolSpec[];
 export declare const OPENAI_TOOLS: readonly OpenAiToolDefinition[];
 export declare const ANTHROPIC_TOOLS: readonly AnthropicToolDefinition[];
@@ -307,6 +353,9 @@ export declare const TOOL_FUNCTIONS: Readonly<{
   solanaSafeSwapPlan: typeof solanaSafeSwapPlan;
   agentRouteQuote: typeof agentRouteQuote;
   agentRouteBridgeQuote: typeof agentRouteBridgeQuote;
+  polymarketPerpsFunding: typeof polymarketPerpsFunding;
+  perpFundingArb: typeof perpFundingArb;
+  polymarketKalshiArb: typeof polymarketKalshiArb;
 }>;
 
 export declare function dispatchTool(

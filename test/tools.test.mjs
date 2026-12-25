@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import * as pkg from "../src/index.mjs";
 import {
   ANTHROPIC_TOOLS,
+  DEFAULT_ARB_API_URL,
+  DEFAULT_FUNDING_API_URL,
   DEFAULT_ROUTE_MCP_URL,
   DEFAULT_SHARP_MCP_URL,
   DEFAULT_SWAP_MCP_URL,
@@ -21,8 +23,11 @@ import {
   createLangChainTools,
   createVercelAiTools,
   dispatchTool,
+  perpFundingArb,
   polymarketBuildClobV2Order,
+  polymarketKalshiArb,
   polymarketMirrorWallet,
+  polymarketPerpsFunding,
   polymarketTopWhales,
   polymarketUmaDisputes,
   polymarketWhales,
@@ -45,12 +50,15 @@ const EXPECTED_TOOLS = [
   "solanaSafeSwapPlan",
   "agentRouteQuote",
   "agentRouteBridgeQuote",
+  "polymarketPerpsFunding",
+  "perpFundingArb",
+  "polymarketKalshiArb",
 ];
 
 function makeMockFetch(responder) {
   const calls = [];
   const fetchImpl = async (url, init) => {
-    const body = JSON.parse(init.body);
+    const body = init?.body ? JSON.parse(init.body) : null;
     calls.push({ url, method: init.method, headers: init.headers, body });
     const res = await responder({ url, body, init });
     const status = res.status ?? 200;
@@ -64,15 +72,15 @@ function makeMockFetch(responder) {
   return { fetchImpl, calls };
 }
 
-test("offline: exports exact 10 tools and valid OpenAI/Anthropic schemas", () => {
-  assert.equal(TOOL_SPECS.length, 10);
+test("offline: exports exact 13 tools and valid OpenAI/Anthropic schemas", () => {
+  assert.equal(TOOL_SPECS.length, 13);
   assert.deepEqual(
     TOOL_SPECS.map((s) => s.name),
     EXPECTED_TOOLS
   );
   assert.deepEqual(Object.keys(TOOL_FUNCTIONS), EXPECTED_TOOLS);
 
-  assert.equal(OPENAI_TOOLS.length, 10);
+  assert.equal(OPENAI_TOOLS.length, 13);
   for (const t of OPENAI_TOOLS) {
     assert.equal(t.type, "function");
     assert.ok(EXPECTED_TOOLS.includes(t.function.name));
@@ -81,7 +89,7 @@ test("offline: exports exact 10 tools and valid OpenAI/Anthropic schemas", () =>
     assert.equal(t.function.parameters.additionalProperties, false);
   }
 
-  assert.equal(ANTHROPIC_TOOLS.length, 10);
+  assert.equal(ANTHROPIC_TOOLS.length, 13);
   for (const t of ANTHROPIC_TOOLS) {
     assert.ok(EXPECTED_TOOLS.includes(t.name));
     assert.equal(typeof t.description, "string");
@@ -147,6 +155,57 @@ test("offline: all 10 functions route to correct MCP endpoints & tool names", as
   assert.equal(calls[4].body.params.arguments.tokenId, "12345");
   assert.equal(calls[6].body.params.arguments.amountUi, 0.1);
   assert.equal(calls[9].body.params.arguments.originChain, "base");
+});
+
+test("offline: 3 new Perps funding & CrossArb REST functions build exact query URLs", async () => {
+  const { fetchImpl, calls } = makeMockFetch(({ url }) => ({
+    json: { ok: true, echoedUrl: url },
+  }));
+  const opts = { fetchImpl };
+
+  const r1 = await polymarketPerpsFunding(
+    { category: "pre_ipo", sort: "apr", symbol: "OPENAI", limit: 3 },
+    opts
+  );
+  const r2 = await perpFundingArb({ symbol: "BTC", dexOnly: true, limit: 4 }, opts);
+  const r3 = await polymarketKalshiArb({ limit: 5 }, opts);
+  const r4 = await dispatchTool(
+    "perp_funding_arb",
+    '{"symbol":"ETH","dex_only":true,"limit":2}',
+    opts
+  );
+  const r5 = await dispatchTool("get_polymarket_perps_funding", { limit: 3 }, opts);
+  const r6 = await dispatchTool("polymarket_kalshi_arb", { limit: 2 }, opts);
+
+  assert.equal(calls.length, 6);
+  assert.equal(calls[0].method, "GET");
+  assert.equal(
+    calls[0].url,
+    `${DEFAULT_FUNDING_API_URL}/api/polymarket-perps?category=pre_ipo&sort=apr&symbol=OPENAI&limit=3`
+  );
+  assert.equal(
+    calls[1].url,
+    `${DEFAULT_FUNDING_API_URL}/api/opportunities?symbol=BTC&dexOnly=true&limit=4`
+  );
+  assert.equal(calls[2].url, `${DEFAULT_ARB_API_URL}/api/spreads?limit=5`);
+  assert.equal(
+    calls[3].url,
+    `${DEFAULT_FUNDING_API_URL}/api/opportunities?symbol=ETH&dexOnly=true&limit=2`
+  );
+  assert.equal(calls[4].url, `${DEFAULT_FUNDING_API_URL}/api/polymarket-perps?limit=3`);
+  assert.equal(calls[5].url, `${DEFAULT_ARB_API_URL}/api/spreads?limit=2`);
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  assert.equal(r3.ok, true);
+  assert.equal(r4.ok, true);
+  assert.equal(r5.ok, true);
+  assert.equal(r6.ok, true);
+
+  const apiErr = makeMockFetch(() => ({ status: 200, json: { ok: false, error: "bad filter" } }));
+  await assert.rejects(
+    () => polymarketPerpsFunding({ limit: 2 }, { fetchImpl: apiErr.fetchImpl }),
+    (err) => err instanceof DeFiToolError && /bad filter/.test(err.message)
+  );
 });
 
 test("offline: dispatchTool supports camelCase, snake_case, JSON strings, and rejects bad input", async () => {
@@ -234,8 +293,11 @@ test("offline: createVercelAiTools and createLangChainTools adapt schemas and ex
   assert.deepEqual(out, { ok: true, mcpTool: "solana_rug_check" });
 
   const defaultVercel = createVercelAiTools();
-  assert.equal(Object.keys(defaultVercel).length, 10);
+  assert.equal(Object.keys(defaultVercel).length, 13);
   assert.equal(defaultVercel.agentRouteQuote.parameters.type, "object");
+  assert.equal(defaultVercel.polymarketPerpsFunding.parameters.type, "object");
+  assert.equal(defaultVercel.perpFundingArb.parameters.type, "object");
+  assert.equal(defaultVercel.polymarketKalshiArb.parameters.type, "object");
 
   const lcTools = createLangChainTools((fn, cfg) => ({ fn, ...cfg }), {
     tools: ["agentRouteBridgeQuote"],
@@ -348,4 +410,22 @@ test("live: 59-Chain AgentRoute (route.monis.dpdns.org) smoke tests", { skip: SK
   assert.equal(bridgeQuote.ok, true);
   assert.equal(bridgeQuote.originChain, "base");
   assert.equal(bridgeQuote.destinationChain, "arbitrum");
+});
+
+test("live: Polymarket Perps Funding, 8-Venue Perp Arb & Poly vs Kalshi CrossArb smoke tests", { skip: SKIP_LIVE }, async () => {
+  const perps = await polymarketPerpsFunding({ category: "pre_ipo", sort: "apr", limit: 3 });
+  assert.equal(perps.ok, true);
+  assert.equal(perps.venue, "polymarket_perps");
+  assert.ok(Array.isArray(perps.markets) && perps.markets.length > 0, "Expected Polymarket Perps markets");
+  assert.ok(typeof perps.totalMarkets === "number" && perps.totalMarkets >= 50);
+
+  const fundingArb = await perpFundingArb({ dexOnly: true, limit: 3 });
+  assert.equal(fundingArb.ok, true);
+  assert.ok(Array.isArray(fundingArb.activeVenues) && fundingArb.activeVenues.length >= 6);
+  assert.ok(Array.isArray(fundingArb.opportunities) && fundingArb.opportunities.length > 0);
+
+  const spreads = await polymarketKalshiArb({ limit: 3 });
+  assert.equal(spreads.ok, true);
+  assert.equal(spreads.service, "crossarb");
+  assert.ok(Array.isArray(spreads.opportunities) && spreads.opportunities.length > 0);
 });

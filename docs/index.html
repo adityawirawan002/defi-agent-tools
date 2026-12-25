@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>DeFi AI-Agent Tool Playground — @moni73/defi-agent-tools</title>
-  <meta name="description" content="Interactive zero-dependency playground for 10 live non-custodial DeFi & prediction market AI-agent tools across Polymarket CLOB V2, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
+  <meta name="description" content="Interactive zero-dependency playground for 13 live non-custodial DeFi & prediction market AI-agent tools across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1526'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -117,10 +117,12 @@
     <header>
       <div>
         <h1>DeFi AI-Agent Tool Playground</h1>
-        <p class="subtitle">Test all 10 keyless, non-custodial tools in <code>@moni73/defi-agent-tools</code> live against our 3 CORS-enabled Cloudflare Worker MCP servers.</p>
+        <p class="subtitle">Test all 13 keyless, non-custodial tools in <code>@moni73/defi-agent-tools@1.1.0</code> live against our 5 CORS-enabled Cloudflare Worker MCP &amp; REST APIs.</p>
       </div>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://sharp.monis.dpdns.org/?tab=copy&amp;src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9889; Sharp Polymarket</a>
+        <a class="btn" href="https://funding.monis.dpdns.org/polymarket-perps-funding?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128200; Polymarket Perps Funding</a>
+        <a class="btn" href="https://arb.monis.dpdns.org/polymarket-vs-kalshi-arbitrage?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9878; Poly vs Kalshi Arb</a>
         <a class="btn" href="https://swap.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128737; Solana Rug-Shield Swap</a>
         <a class="btn" href="https://route.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#127760; 59-Chain AgentRoute</a>
         <a class="btn" href="https://github.com/adityawirawan002/defi-agent-tools" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -129,7 +131,7 @@
 
     <div class="layout">
       <aside class="panel">
-        <div class="panel-head"><h2>10 Live Agent Tools</h2></div>
+        <div class="panel-head"><h2>13 Live Agent Tools</h2></div>
         <div id="tool-list"></div>
       </aside>
 
@@ -182,13 +184,33 @@
   const RAILS = {
     polymarket: {
       label: "Polymarket CLOB V2 (Sharp)",
+      transport: "mcp",
       endpoint: "https://sharp.monis.dpdns.org/mcp",
       ctaUrl: "https://sharp.monis.dpdns.org/?tab=copy&src=agent-tools-pages",
       ctaLabel: "Open Sharp CLOB V2 Terminal",
       fee: "15 bps taker / 5 bps maker on fills"
     },
+    funding: {
+      label: "Polymarket Perps & 8-Venue FundingRadar",
+      transport: "rest",
+      endpoint: "https://funding.monis.dpdns.org",
+      mcpEndpoint: "https://funding.monis.dpdns.org/mcp",
+      ctaUrl: "https://funding.monis.dpdns.org/polymarket-perps-funding?src=agent-tools-pages",
+      ctaLabel: "Open Polymarket Perps Funding Radar",
+      fee: "100% free live scan & MCP"
+    },
+    crossarb: {
+      label: "Polymarket vs Kalshi CrossArb",
+      transport: "rest",
+      endpoint: "https://arb.monis.dpdns.org",
+      mcpEndpoint: "https://arb.monis.dpdns.org/mcp",
+      ctaUrl: "https://arb.monis.dpdns.org/polymarket-vs-kalshi-arbitrage?src=agent-tools-pages",
+      ctaLabel: "Open Polymarket vs Kalshi Arb Scanner",
+      fee: "100% free live spread scan & MCP"
+    },
     solana: {
       label: "Solana Rug-Shield + Jupiter Ultra V2",
+      transport: "mcp",
       endpoint: "https://swap.monis.dpdns.org/mcp",
       ctaUrl: "https://swap.monis.dpdns.org/?src=agent-tools-pages",
       ctaLabel: "Open Solana Rug-Shield Swap",
@@ -196,6 +218,7 @@
     },
     agentroute: {
       label: "59-Chain AgentRoute Swap & Bridge",
+      transport: "mcp",
       endpoint: "https://route.monis.dpdns.org/mcp",
       ctaUrl: "https://route.monis.dpdns.org/?src=agent-tools-pages",
       ctaLabel: "Open 59-Chain AgentRoute",
@@ -332,6 +355,45 @@
         { key: "provider", mcpKey: "provider", label: "Bridge Provider", type: "select", options: ["auto", "relay", "across", "debridge", "mayan", "lifi"], value: "auto" }
       ]
     }
+    ,
+    {
+      name: "polymarketPerpsFunding",
+      pyName: "polymarket_perps_funding",
+      mcpTool: "get_polymarket_perps_funding",
+      restPath: "/api/polymarket-perps",
+      rail: "funding",
+      description: "Scan 89 live Polymarket Perpetual markets (pre_ipo, commodity/GPU, equity, index, crypto) for 1h funding APR & OI.",
+      fields: [
+        { key: "category", mcpKey: "category", label: "Category", type: "select", options: ["all", "pre_ipo", "commodity", "equity", "index", "crypto"], value: "all" },
+        { key: "sort", mcpKey: "sort", label: "Sort By", type: "select", options: ["apr", "oi"], value: "apr" },
+        { key: "symbol", mcpKey: "symbol", label: "Symbol Filter (optional)", type: "text", value: "" },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-100)", type: "number", value: 5 }
+      ]
+    },
+    {
+      name: "perpFundingArb",
+      pyName: "perp_funding_arb",
+      mcpTool: "get_top_funding_arbs",
+      restPath: "/api/opportunities",
+      rail: "funding",
+      description: "Scan 8-venue perp funding arbitrage (Hyperliquid, Binance, Bybit, Lighter, dYdX, Aster, Gate, Polymarket Perps).",
+      fields: [
+        { key: "symbol", mcpKey: "symbol", label: "Symbol Filter (optional)", type: "text", value: "" },
+        { key: "dexOnly", mcpKey: "dexOnly", label: "DEX-Only Legs", type: "boolean", options: ["", "true", "false"], value: "" },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-100)", type: "number", value: 5 }
+      ]
+    },
+    {
+      name: "polymarketKalshiArb",
+      pyName: "polymarket_kalshi_arb",
+      mcpTool: "get_cross_venue_arbs",
+      restPath: "/api/spreads",
+      rail: "crossarb",
+      description: "Scan live cross-venue Polymarket vs Kalshi (+ Limitless Base) prediction market spreads and net-positive arbs.",
+      fields: [
+        { key: "limit", mcpKey: "limit", label: "Limit (1-100)", type: "number", value: 5 }
+      ]
+    }
   ];
 
   const state = {
@@ -371,6 +433,9 @@
       if (f.type === "number") {
         const num = Number(raw);
         if (Number.isFinite(num)) out[targetKey] = num;
+      } else if (f.type === "boolean") {
+        if (raw === "true" || raw === true) out[targetKey] = true;
+        else if (raw === "false" || raw === false) out[targetKey] = false;
       } else {
         out[targetKey] = String(raw).trim();
       }
@@ -383,8 +448,21 @@
     if (!entries.length) return "";
     return entries.map(function (pair) {
       const snake = pair[0].replace(/[A-Z]/g, function (m) { return "_" + m.toLowerCase(); });
-      return "    " + snake + "=" + JSON.stringify(pair[1]);
+      const pyVal = typeof pair[1] === "boolean" ? (pair[1] ? "True" : "False") : JSON.stringify(pair[1]);
+      return "    " + snake + "=" + pyVal;
     }).join(",\n");
+  }
+
+  function buildRestUrl(tool, args) {
+    const rail = RAILS[tool.rail];
+    const qs = new URLSearchParams();
+    Object.entries(args).forEach(function (pair) {
+      if (pair[1] !== undefined && pair[1] !== null && String(pair[1]) !== "") {
+        qs.set(pair[0], typeof pair[1] === "boolean" ? (pair[1] ? "true" : "false") : String(pair[1]));
+      }
+    });
+    const q = qs.toString();
+    return rail.endpoint + tool.restPath + (q ? "?" + q : "");
   }
 
   function updateCodeSnippet() {
@@ -407,10 +485,27 @@
         'from defi_agent_tools import ' + tool.pyName + '\n\n' +
         'result = ' + tool.pyName + '(' + (pyBody ? '\n' + pyBody + '\n' : '') + ')\n' +
         'print(result)';
+    } else if (rail.transport === "rest") {
+      code = JSON.stringify({
+        liveRestGet: buildRestUrl(tool, mcpArgs),
+        mcpServers: {
+          "funding-radar": { url: "https://funding.monis.dpdns.org/mcp" },
+          "crossarb": { url: "https://arb.monis.dpdns.org/mcp" },
+          "sharp-polymarket": { url: "https://sharp.monis.dpdns.org/mcp" },
+          "solana-rug-swap": { url: "https://swap.monis.dpdns.org/mcp" },
+          "agentroute-59chain": { url: "https://route.monis.dpdns.org/mcp" }
+        },
+        mcpToolEquivalent: {
+          endpoint: rail.mcpEndpoint,
+          tool: tool.mcpTool
+        }
+      }, null, 2);
     } else {
       code = JSON.stringify({
         mcpServers: {
           "sharp-polymarket": { url: "https://sharp.monis.dpdns.org/mcp" },
+          "funding-radar": { url: "https://funding.monis.dpdns.org/mcp" },
+          "crossarb": { url: "https://arb.monis.dpdns.org/mcp" },
           "solana-rug-swap": { url: "https://swap.monis.dpdns.org/mcp" },
           "agentroute-59chain": { url: "https://route.monis.dpdns.org/mcp" }
         },
@@ -435,7 +530,8 @@
     const rail = RAILS[tool.rail];
     document.getElementById("tool-title").textContent = tool.name + "()";
     document.getElementById("tool-desc").textContent = tool.description;
-    document.getElementById("tool-rail-pill").textContent = rail.label + " · MCP: " + tool.mcpTool;
+    document.getElementById("tool-rail-pill").textContent =
+      rail.label + (rail.transport === "rest" ? " · REST: " + tool.restPath : " · MCP: " + tool.mcpTool);
 
     const form = document.getElementById("param-form");
     clear(form);
@@ -448,10 +544,11 @@
       wrap.appendChild(el("span", "field-label", f.label + (f.required ? " *" : "")));
 
       let input;
-      if (f.type === "select") {
+      if (f.type === "select" || f.type === "boolean") {
         input = el("select");
         for (let j = 0; j < f.options.length; j++) {
-          const opt = el("option", "", f.options[j]);
+          const optLabel = f.options[j] === "" ? "(default)" : f.options[j];
+          const opt = el("option", "", optLabel);
           opt.value = f.options[j];
           input.appendChild(opt);
         }
@@ -482,7 +579,7 @@
   function renderToolList() {
     const list = document.getElementById("tool-list");
     clear(list);
-    const groups = ["polymarket", "solana", "agentroute"];
+    const groups = ["polymarket", "funding", "crossarb", "solana", "agentroute"];
 
     for (let g = 0; g < groups.length; g++) {
       const railKey = groups[g];
@@ -494,7 +591,7 @@
         btn.type = "button";
         btn.dataset.tool = t.name;
         btn.appendChild(el("div", "mono tool-btn-name", t.name));
-        btn.appendChild(el("div", "small muted", t.mcpTool));
+        btn.appendChild(el("div", "small muted", t.restPath || t.mcpTool));
         btn.addEventListener("click", function () {
           state.selectedTool = t;
           document.querySelectorAll(".tool-btn").forEach(function (b) {
@@ -536,27 +633,34 @@
 
     runBtn.disabled = true;
     runBtn.textContent = "Running...";
-    metaEl.textContent = "POST " + rail.endpoint + " (" + tool.mcpTool + ")...";
+    const isRest = rail.transport === "rest";
+    const targetUrl = isRest ? buildRestUrl(tool, args) : rail.endpoint;
+    metaEl.textContent = (isRest ? "GET " + targetUrl : "POST " + rail.endpoint + " (" + tool.mcpTool + ")") + "...";
     outEl.textContent = "Waiting for live Cloudflare Worker response...";
 
     const started = performance.now();
     try {
-      const resp = await fetch(rail.endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json, text/event-stream"
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: {
-            name: tool.mcpTool,
-            arguments: args
-          }
-        })
-      });
+      const resp = isRest
+        ? await fetch(targetUrl, {
+            method: "GET",
+            headers: { Accept: "application/json" }
+          })
+        : await fetch(rail.endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json, text/event-stream"
+            },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: {
+                name: tool.mcpTool,
+                arguments: args
+              }
+            })
+          });
       const elapsedMs = Math.round(performance.now() - started);
       const raw = await resp.text();
       let parsed;
@@ -565,10 +669,10 @@
       } catch (_e) {
         parsed = { rawText: raw };
       }
-      const clean = unwrapMcpPayload(parsed);
+      const clean = isRest ? parsed : unwrapMcpPayload(parsed);
       state.lastOutput = JSON.stringify(clean, null, 2);
       outEl.textContent = state.lastOutput;
-      metaEl.textContent = "HTTP " + resp.status + " · " + elapsedMs + " ms · " + rail.endpoint;
+      metaEl.textContent = "HTTP " + resp.status + " · " + elapsedMs + " ms · " + targetUrl;
       metaEl.className = "small mono " + (resp.ok ? "green" : "red");
     } catch (err) {
       const elapsedMs = Math.round(performance.now() - started);

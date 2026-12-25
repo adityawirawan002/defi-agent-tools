@@ -4,12 +4,14 @@
 
 Zero-dependency ESM + TypeScript AI-agent toolpack for **non-custodial DeFi & prediction market execution** across **Vercel AI SDK**, **OpenAI Node SDK**, **Anthropic SDK**, and **LangChain.js**.
 
-**Interactive Browser Playground (test all 10 live tools with zero setup):** [https://adityawirawan002.github.io/defi-agent-tools/](https://adityawirawan002.github.io/defi-agent-tools/)
+**Interactive Browser Playground (test all 13 live tools with zero setup):** [https://adityawirawan002.github.io/defi-agent-tools/](https://adityawirawan002.github.io/defi-agent-tools/)
 
-- **Zero runtime dependencies** — pure native ESM (`fetch` + JSON-RPC) with full `.d.ts` TypeScript declarations.
+- **Zero runtime dependencies** — pure native ESM (`fetch` + JSON-RPC / JSON REST) with full `.d.ts` TypeScript declarations.
 - **Zero API keys, zero KYC, zero custody** — private keys never enter this library or its backing Cloudflare Workers.
-- **10 live, typed tools** across 3 production Streamable HTTP MCP rails:
+- **13 live, typed tools** across 5 production Cloudflare Worker rails:
   - **Polymarket CLOB V2 (`sharp.monis.dpdns.org`)** — whale trades, profitable whale leaderboard, wallet position mirror, UMA Optimistic Oracle disputes, unsigned EIP-712 CLOB V2 order builder.
+  - **Polymarket Perps (89 Markets) & 8-Venue FundingRadar (`funding.monis.dpdns.org`)** — live Polymarket Perpetual funding/OI across `pre_ipo`, `commodity`/GPU (`H100-USD`, `B300-USD`), `equity`, `index`, `crypto` (`OPENAI-USD`, `BTC-USD`), plus 8-venue perp funding-rate arbitrage (Hyperliquid, Binance, Bybit, Lighter, dYdX v4, Aster, Gate.io, Polymarket Perps).
+  - **Polymarket vs Kalshi CrossArb (`arb.monis.dpdns.org`)** — live cross-venue prediction market arbitrage & spread divergences with exact Kalshi fee net edge.
   - **Solana Rug-Shield + Jupiter Ultra V2 (`swap.monis.dpdns.org`)** — on-chain SPL/Token-2022 rug check, Jupiter Ultra V2 swap quotes, atomic pre-trade safe swap plans.
   - **59-Chain AgentRoute (`route.monis.dpdns.org`)** — single-chain EVM/Solana DEX quotes & 59-chain cross-chain bridge quotes (Relay, Across, deBridge DLN, LI.FI, Mayan Swift).
 
@@ -32,11 +34,17 @@ Requires Node.js `>=18.17` (built-in `fetch`) or any modern edge runtime (Cloudf
 ```ts
 import {
   polymarketTopWhales,
+  polymarketPerpsFunding,
+  perpFundingArb,
+  polymarketKalshiArb,
   solanaSafeSwapPlan,
   agentRouteBridgeQuote,
 } from "@moni73/defi-agent-tools";
 
 const whales = await polymarketTopWhales({ timePeriod: "week", limit: 5 });
+const perps = await polymarketPerpsFunding({ category: "pre_ipo", sort: "apr", limit: 5 });
+const fundingArbs = await perpFundingArb({ dexOnly: true, limit: 5 });
+const polyKalshi = await polymarketKalshiArb({ limit: 5 });
 const plan = await solanaSafeSwapPlan({
   inputMint: "SOL",
   outputMint: "USDC",
@@ -130,7 +138,7 @@ const tools = createLangChainTools(tool, {
 
 ---
 
-## Tool Catalog (10 Functions)
+## Tool Catalog (13 Functions)
 
 | Function | Backing Rail | Purpose |
 |---|---|---|
@@ -139,6 +147,9 @@ const tools = createLangChainTools(tool, {
 | `polymarketMirrorWallet` | Sharp (`sharp.monis.dpdns.org`) | Live open positions & CLOB V2 mirror parameters for any `0x` wallet |
 | `polymarketUmaDisputes` | Sharp (`sharp.monis.dpdns.org`) | Active UMA Optimistic Oracle disputes & 2h challenge windows |
 | `polymarketBuildClobV2Order` | Sharp (`sharp.monis.dpdns.org`) | Unsigned EIP-712 CLOB V2 order payload for local signing |
+| `polymarketPerpsFunding` | FundingRadar (`funding.monis.dpdns.org`) | Live 89-market Polymarket Perps 1h funding APR & OI (`pre_ipo`, `commodity`/GPU, `equity`, `index`, `crypto`) |
+| `perpFundingArb` | FundingRadar (`funding.monis.dpdns.org`) | 8-venue perp funding-rate arbitrage (Hyperliquid, Binance, Bybit, Lighter, dYdX, Aster, Gate, Polymarket Perps) |
+| `polymarketKalshiArb` | CrossArb (`arb.monis.dpdns.org`) | Cross-venue Polymarket vs Kalshi (+ Limitless Base) prediction market spreads & net arbs |
 | `solanaRugCheck` | moni-swap (`swap.monis.dpdns.org`) | On-chain SPL/Token-2022 authority + DexScreener Rug-Shield audit |
 | `solanaSwapQuote` | moni-swap (`swap.monis.dpdns.org`) | Jupiter Ultra V2 swap quote + optional unsigned base64 tx |
 | `solanaSafeSwapPlan` | moni-swap (`swap.monis.dpdns.org`) | Atomic Rug-Shield check + Jupiter Ultra V2 swap plan |
