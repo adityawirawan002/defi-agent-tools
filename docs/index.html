@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DeFi AI-Agent Tool Playground — @moni73/defi-agent-tools</title>
+  <meta name="description" content="Interactive zero-dependency playground for 10 live non-custodial DeFi & prediction market AI-agent tools across Polymarket CLOB V2, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0e1526;
+      --surface-2: #141e35;
+      --border: #223050;
+      --text: #e6eefc;
+      --muted: #8ea1c4;
+      --accent: #00d395;
+      --accent-2: #38bdf8;
+      --danger: #fb7185;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top left, #102446 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 18px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: clamp(1.35rem, 2.5vw, 1.9rem); letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin: 0; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; text-decoration: none; transition: border-color .15s, transform .1s;
+    }
+    .btn:hover { border-color: var(--accent-2); text-decoration: none; transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: linear-gradient(135deg, #00d395, #0ea5e9); color: #04101b; border: none; }
+    .btn-sm { padding: 6px 10px; font-size: 0.79rem; border-radius: 8px; }
+    .layout {
+      display: grid; grid-template-columns: minmax(260px, 310px) minmax(0, 1fr); gap: 18px; align-items: start;
+    }
+    @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+    .panel {
+      background: rgba(14, 21, 38, 0.92); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    .rail-heading {
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-2);
+      margin: 12px 0 6px; font-weight: 700;
+    }
+    .rail-heading:first-child { margin-top: 0; }
+    .tool-btn {
+      width: 100%; text-align: left; padding: 9px 11px; margin-bottom: 6px;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .tool-btn:hover { border-color: var(--accent-2); }
+    .tool-btn.active { border-color: var(--accent); background: rgba(0, 211, 149, 0.1); }
+    .tool-btn-name { font-weight: 700; font-size: 0.86rem; }
+    .panel-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .panel-head h2 { margin: 0; font-size: 1.08rem; }
+    .pill {
+      font-family: var(--mono); font-size: 0.76rem; padding: 4px 10px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--accent);
+    }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 14px 0;
+    }
+    .field-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .field-label { font-size: 0.77rem; color: var(--muted); }
+    input, select {
+      background: #0a1020; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 0.85rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent-2); }
+    .run-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
+    }
+    pre {
+      margin: 0; background: #050811; border: 1px solid var(--border); border-radius: 10px;
+      padding: 13px; overflow: auto; max-height: 370px;
+      font-family: var(--mono); font-size: 0.8rem; color: #c7e0ff;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; margin-bottom: 10px; }
+    .tab-btn {
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 0.82rem;
+    }
+    .tab-btn.active { color: var(--text); border-color: var(--accent); background: rgba(0, 211, 149, 0.12); }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.77rem; }
+    .green { color: var(--accent); }
+    .red { color: var(--danger); }
+    footer {
+      margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.8rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>DeFi AI-Agent Tool Playground</h1>
+        <p class="subtitle">Test all 10 keyless, non-custodial tools in <code>@moni73/defi-agent-tools</code> live against our 3 CORS-enabled Cloudflare Worker MCP servers.</p>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://sharp.monis.dpdns.org/?tab=copy&amp;src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9889; Sharp Polymarket</a>
+        <a class="btn" href="https://swap.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128737; Solana Rug-Shield Swap</a>
+        <a class="btn" href="https://route.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#127760; 59-Chain AgentRoute</a>
+        <a class="btn" href="https://github.com/adityawirawan002/defi-agent-tools" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="panel">
+        <div class="panel-head"><h2>10 Live Agent Tools</h2></div>
+        <div id="tool-list"></div>
+      </aside>
+
+      <main class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="mono" id="tool-title">polymarketTopWhales()</h2>
+            <div class="muted small" id="tool-desc"></div>
+          </div>
+          <span class="pill" id="tool-rail-pill"></span>
+        </div>
+
+        <div class="form-grid" id="param-form"></div>
+
+        <div class="run-bar">
+          <div class="cta-row">
+            <button class="btn btn-primary" id="btn-run" type="button">&#9654; Run Live Tool</button>
+            <button class="btn btn-sm" id="btn-copy-resp" type="button">Copy JSON</button>
+          </div>
+          <span class="small mono muted" id="response-meta">Ready</span>
+        </div>
+
+        <pre id="response-output">Click "Run Live Tool" to query the live Worker...</pre>
+
+        <div class="panel-head" style="margin-top: 18px; margin-bottom: 6px;">
+          <div class="tabs" style="margin:0;">
+            <button class="tab-btn active" data-tab="node" type="button">Node / TS (@moni73/defi-agent-tools)</button>
+            <button class="tab-btn" data-tab="python" type="button">Python (defi-agent-tools-py)</button>
+            <button class="tab-btn" data-tab="mcp" type="button">OpenAI / MCP Config</button>
+          </div>
+          <button class="btn btn-sm" id="btn-copy-snippet" type="button">Copy Snippet</button>
+        </div>
+        <pre id="snippet-code"></pre>
+      </main>
+    </div>
+
+    <footer>
+      <div>100% Free Read/Quote/Unsigned Calls · Zero API Keys · Zero Custody · Protocol-native fees apply only when a user signs and executes an on-chain trade in their own wallet.</div>
+      <div>
+        <a href="https://adityawirawan002.github.io/polymarket-clob-v2-starter/" target="_blank" rel="noopener noreferrer">CLOB V2 Starter</a> &middot;
+        <a href="https://adityawirawan002.github.io/polymarket-copy-trading-bot/" target="_blank" rel="noopener noreferrer">Whale Copy Simulator</a> &middot;
+        <a href="https://github.com/adityawirawan002/defi-agent-tools-py" target="_blank" rel="noopener noreferrer">Python Twin</a>
+      </div>
+    </footer>
+  </div>
+  <script>
+(function () {
+  "use strict";
+
+  const RAILS = {
+    polymarket: {
+      label: "Polymarket CLOB V2 (Sharp)",
+      endpoint: "https://sharp.monis.dpdns.org/mcp",
+      ctaUrl: "https://sharp.monis.dpdns.org/?tab=copy&src=agent-tools-pages",
+      ctaLabel: "Open Sharp CLOB V2 Terminal",
+      fee: "15 bps taker / 5 bps maker on fills"
+    },
+    solana: {
+      label: "Solana Rug-Shield + Jupiter Ultra V2",
+      endpoint: "https://swap.monis.dpdns.org/mcp",
+      ctaUrl: "https://swap.monis.dpdns.org/?src=agent-tools-pages",
+      ctaLabel: "Open Solana Rug-Shield Swap",
+      fee: "50 bps gross / 40 bps net Jupiter Referral PDA"
+    },
+    agentroute: {
+      label: "59-Chain AgentRoute Swap & Bridge",
+      endpoint: "https://route.monis.dpdns.org/mcp",
+      ctaUrl: "https://route.monis.dpdns.org/?src=agent-tools-pages",
+      ctaLabel: "Open 59-Chain AgentRoute",
+      fee: "20-40 bps protocol-native integrator fee"
+    }
+  };
+
+  const TOOLS = [
+    {
+      name: "polymarketWhales",
+      pyName: "polymarket_whales",
+      mcpTool: "sharp_scan_whales",
+      rail: "polymarket",
+      description: "Scan live Polymarket whale trades ranked by Sharp conviction score.",
+      fields: [
+        { key: "minUsd", mcpKey: "min_usd", label: "Min Notional (USD)", type: "number", value: 1000 },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-25)", type: "number", value: 5 },
+        { key: "query", mcpKey: "query", label: "Market Query (optional)", type: "text", value: "" }
+      ]
+    },
+    {
+      name: "polymarketTopWhales",
+      pyName: "polymarket_top_whales",
+      mcpTool: "sharp_top_whales",
+      rail: "polymarket",
+      description: "Return top profitable Polymarket whales with PnL, volume, and mirror URLs.",
+      fields: [
+        { key: "timePeriod", mcpKey: "time_period", label: "Time Period", type: "select", options: ["day", "week", "month", "all"], value: "week" },
+        { key: "sortBy", mcpKey: "sort_by", label: "Sort By", type: "select", options: ["PNL", "VOLUME"], value: "PNL" },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-25)", type: "number", value: 5 }
+      ]
+    },
+    {
+      name: "polymarketMirrorWallet",
+      pyName: "polymarket_mirror_wallet",
+      mcpTool: "sharp_mirror_wallet",
+      rail: "polymarket",
+      description: "Inspect any Polymarket 0x wallet's live open positions and CLOB V2 mirror parameters.",
+      fields: [
+        { key: "address", mcpKey: "address", label: "Wallet Address (0x...)", type: "text", value: "0x4bff30af91642dc7d2b19a8664378fe55c45fc26", required: true },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-50)", type: "number", value: 8 },
+        { key: "sortBy", mcpKey: "sort_by", label: "Sort By", type: "select", options: ["CURRENT_VALUE", "CASHPNL", "PERCENTPNL", "SIZE"], value: "CURRENT_VALUE" }
+      ]
+    },
+    {
+      name: "polymarketUmaDisputes",
+      pyName: "polymarket_uma_disputes",
+      mcpTool: "sharp_scan_uma_disputes",
+      rail: "polymarket",
+      description: "Scan active Polymarket UMA Optimistic Oracle disputes and 2h challenge windows.",
+      fields: [
+        { key: "status", mcpKey: "status", label: "Status", type: "select", options: ["all", "disputed", "proposed"], value: "all" },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-20)", type: "number", value: 5 },
+        { key: "minVolume", mcpKey: "min_volume", label: "Min Volume (USD)", type: "number", value: 0 }
+      ]
+    },
+    {
+      name: "polymarketBuildClobV2Order",
+      pyName: "polymarket_build_clob_v2_order",
+      mcpTool: "sharp_build_clob_v2_order",
+      rail: "polymarket",
+      description: "Build an unsigned non-custodial Polymarket CLOB V2 EIP-712 order payload with Sharp builder code.",
+      fields: [
+        { key: "tokenId", mcpKey: "tokenId", label: "Token ID (or use Slug below)", type: "text", value: "520992290388663569060901589267114718505121323498338591564515178731423137792" },
+        { key: "slug", mcpKey: "slug", label: "Market Slug (optional)", type: "text", value: "" },
+        { key: "side", mcpKey: "side", label: "Side", type: "select", options: ["BUY", "SELL"], value: "BUY" },
+        { key: "price", mcpKey: "price", label: "Limit Price (0.001-0.999)", type: "number", value: 0.5, step: "0.01", required: true },
+        { key: "usd", mcpKey: "usd", label: "Notional USD", type: "number", value: 25 },
+        { key: "orderType", mcpKey: "orderType", label: "Order Type", type: "select", options: ["GTC", "FAK"], value: "GTC" }
+      ]
+    },
+    {
+      name: "solanaRugCheck",
+      pyName: "solana_rug_check",
+      mcpTool: "solana_rug_check",
+      rail: "solana",
+      description: "Run an on-chain Solana SPL/Token-2022 + DexScreener Rug-Shield safety check (0-100 score).",
+      fields: [
+        { key: "mint", mcpKey: "mint", label: "SPL Mint or Symbol", type: "text", value: "USDC", required: true }
+      ]
+    },
+    {
+      name: "solanaSwapQuote",
+      pyName: "solana_swap_quote",
+      mcpTool: "solana_swap_quote",
+      rail: "solana",
+      description: "Fetch a live non-custodial Jupiter Ultra V2 Solana swap quote.",
+      fields: [
+        { key: "inputMint", mcpKey: "inputMint", label: "Input Mint / Symbol", type: "text", value: "SOL", required: true },
+        { key: "outputMint", mcpKey: "outputMint", label: "Output Mint / Symbol", type: "text", value: "USDC", required: true },
+        { key: "amountUi", mcpKey: "amountUi", label: "Amount (UI)", type: "number", value: 0.25, step: "0.05" },
+        { key: "slippageBps", mcpKey: "slippageBps", label: "Slippage (bps)", type: "number", value: 50 }
+      ]
+    },
+    {
+      name: "solanaSafeSwapPlan",
+      pyName: "solana_safe_swap_plan",
+      mcpTool: "solana_safe_swap_plan",
+      rail: "solana",
+      description: "Atomic Solana Rug-Shield audit on outputMint + Jupiter Ultra V2 swap quote.",
+      fields: [
+        { key: "inputMint", mcpKey: "inputMint", label: "Input Mint / Symbol", type: "text", value: "SOL", required: true },
+        { key: "outputMint", mcpKey: "outputMint", label: "Output Mint / Symbol", type: "text", value: "JUP", required: true },
+        { key: "amountUi", mcpKey: "amountUi", label: "Amount (UI)", type: "number", value: 0.25, step: "0.05", required: true },
+        { key: "slippageBps", mcpKey: "slippageBps", label: "Slippage (bps)", type: "number", value: 50 }
+      ]
+    },
+    {
+      name: "agentRouteQuote",
+      pyName: "agentroute_quote",
+      mcpTool: "get_swap_quote",
+      rail: "agentroute",
+      description: "Single-chain EVM or Solana DEX swap quote (KyberSwap, ParaSwap/Velora v6.2, 0x v2, Jupiter).",
+      fields: [
+        { key: "chain", mcpKey: "chain", label: "Chain", type: "select", options: ["base", "arbitrum", "ethereum", "optimism", "polygon", "bsc", "solana"], value: "base", required: true },
+        { key: "tokenIn", mcpKey: "tokenIn", label: "Token In", type: "text", value: "ETH", required: true },
+        { key: "tokenOut", mcpKey: "tokenOut", label: "Token Out", type: "text", value: "USDC", required: true },
+        { key: "amountIn", mcpKey: "amountIn", label: "Amount In", type: "text", value: "0.01" },
+        { key: "provider", mcpKey: "provider", label: "Provider", type: "select", options: ["auto", "kyberswap", "paraswap", "0x"], value: "auto" }
+      ]
+    },
+    {
+      name: "agentRouteBridgeQuote",
+      pyName: "agentroute_bridge_quote",
+      mcpTool: "get_cross_chain_bridge_quote",
+      rail: "agentroute",
+      description: "59-chain cross-chain bridge & swap quote (Relay, Across, deBridge DLN, Mayan Swift, LI.FI).",
+      fields: [
+        { key: "originChain", mcpKey: "originChain", label: "Origin Chain", type: "text", value: "base", required: true },
+        { key: "destinationChain", mcpKey: "destinationChain", label: "Destination Chain", type: "text", value: "arbitrum", required: true },
+        { key: "originCurrency", mcpKey: "originCurrency", label: "Origin Token", type: "text", value: "ETH", required: true },
+        { key: "destinationCurrency", mcpKey: "destinationCurrency", label: "Destination Token", type: "text", value: "ETH", required: true },
+        { key: "amount", mcpKey: "amount", label: "Amount", type: "text", value: "0.05" },
+        { key: "provider", mcpKey: "provider", label: "Bridge Provider", type: "select", options: ["auto", "relay", "across", "debridge", "mayan", "lifi"], value: "auto" }
+      ]
+    }
+  ];
+
+  const state = {
+    selectedTool: TOOLS[1],
+    values: {},
+    activeTab: "node",
+    lastOutput: ""
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function copyText(text, btn) {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(function () {
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(function () { btn.textContent = orig; }, 1400);
+    }).catch(function () {});
+  }
+
+  function getTypedValues(tool, useMcpKeys) {
+    const out = {};
+    for (let i = 0; i < tool.fields.length; i++) {
+      const f = tool.fields[i];
+      const raw = state.values[f.key];
+      if (raw === undefined || raw === null || String(raw).trim() === "") continue;
+      const targetKey = useMcpKeys ? f.mcpKey : f.key;
+      if (f.type === "number") {
+        const num = Number(raw);
+        if (Number.isFinite(num)) out[targetKey] = num;
+      } else {
+        out[targetKey] = String(raw).trim();
+      }
+    }
+    return out;
+  }
+
+  function formatPyArgs(obj) {
+    const entries = Object.entries(obj);
+    if (!entries.length) return "";
+    return entries.map(function (pair) {
+      const snake = pair[0].replace(/[A-Z]/g, function (m) { return "_" + m.toLowerCase(); });
+      return "    " + snake + "=" + JSON.stringify(pair[1]);
+    }).join(",\n");
+  }
+
+  function updateCodeSnippet() {
+    const tool = state.selectedTool;
+    const rail = RAILS[tool.rail];
+    const sdkArgs = getTypedValues(tool, false);
+    const mcpArgs = getTypedValues(tool, true);
+    let code = "";
+
+    if (state.activeTab === "node") {
+      code =
+        '// npm i @moni73/defi-agent-tools\n' +
+        'import { ' + tool.name + ' } from "@moni73/defi-agent-tools";\n\n' +
+        'const result = await ' + tool.name + '(' + JSON.stringify(sdkArgs, null, 2) + ');\n' +
+        'console.log(JSON.stringify(result, null, 2));';
+    } else if (state.activeTab === "python") {
+      const pyBody = formatPyArgs(sdkArgs);
+      code =
+        '# pip install git+https://github.com/adityawirawan002/defi-agent-tools-py.git\n' +
+        'from defi_agent_tools import ' + tool.pyName + '\n\n' +
+        'result = ' + tool.pyName + '(' + (pyBody ? '\n' + pyBody + '\n' : '') + ')\n' +
+        'print(result)';
+    } else {
+      code = JSON.stringify({
+        mcpServers: {
+          "sharp-polymarket": { url: "https://sharp.monis.dpdns.org/mcp" },
+          "solana-rug-swap": { url: "https://swap.monis.dpdns.org/mcp" },
+          "agentroute-59chain": { url: "https://route.monis.dpdns.org/mcp" }
+        },
+        liveJsonRpcCall: {
+          endpoint: rail.endpoint,
+          method: "POST",
+          body: {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: tool.mcpTool, arguments: mcpArgs }
+          }
+        }
+      }, null, 2);
+    }
+
+    document.getElementById("snippet-code").textContent = code;
+  }
+
+  function renderForm() {
+    const tool = state.selectedTool;
+    const rail = RAILS[tool.rail];
+    document.getElementById("tool-title").textContent = tool.name + "()";
+    document.getElementById("tool-desc").textContent = tool.description;
+    document.getElementById("tool-rail-pill").textContent = rail.label + " · MCP: " + tool.mcpTool;
+
+    const form = document.getElementById("param-form");
+    clear(form);
+    state.values = {};
+
+    for (let i = 0; i < tool.fields.length; i++) {
+      const f = tool.fields[i];
+      state.values[f.key] = f.value;
+      const wrap = el("label", "field-wrap");
+      wrap.appendChild(el("span", "field-label", f.label + (f.required ? " *" : "")));
+
+      let input;
+      if (f.type === "select") {
+        input = el("select");
+        for (let j = 0; j < f.options.length; j++) {
+          const opt = el("option", "", f.options[j]);
+          opt.value = f.options[j];
+          input.appendChild(opt);
+        }
+        input.value = String(f.value);
+      } else {
+        input = el("input");
+        input.type = f.type;
+        if (f.step) input.step = f.step;
+        input.value = String(f.value);
+      }
+
+      input.addEventListener("input", function (e) {
+        state.values[f.key] = e.target.value;
+        updateCodeSnippet();
+      });
+      input.addEventListener("change", function (e) {
+        state.values[f.key] = e.target.value;
+        updateCodeSnippet();
+      });
+
+      wrap.appendChild(input);
+      form.appendChild(wrap);
+    }
+
+    updateCodeSnippet();
+  }
+
+  function renderToolList() {
+    const list = document.getElementById("tool-list");
+    clear(list);
+    const groups = ["polymarket", "solana", "agentroute"];
+
+    for (let g = 0; g < groups.length; g++) {
+      const railKey = groups[g];
+      list.appendChild(el("div", "rail-heading", RAILS[railKey].label));
+      for (let i = 0; i < TOOLS.length; i++) {
+        const t = TOOLS[i];
+        if (t.rail !== railKey) continue;
+        const btn = el("button", "tool-btn" + (t.name === state.selectedTool.name ? " active" : ""));
+        btn.type = "button";
+        btn.dataset.tool = t.name;
+        btn.appendChild(el("div", "mono tool-btn-name", t.name));
+        btn.appendChild(el("div", "small muted", t.mcpTool));
+        btn.addEventListener("click", function () {
+          state.selectedTool = t;
+          document.querySelectorAll(".tool-btn").forEach(function (b) {
+            b.classList.toggle("active", b.dataset.tool === t.name);
+          });
+          renderForm();
+        });
+        list.appendChild(btn);
+      }
+    }
+  }
+
+  function unwrapMcpPayload(envelope) {
+    if (!envelope || typeof envelope !== "object") return envelope;
+    if (envelope.error) return { error: envelope.error };
+    const result = envelope.result || envelope;
+    if (result.structuredContent) return result.structuredContent;
+    if (Array.isArray(result.content)) {
+      const texts = result.content.filter(function (c) { return c && c.type === "text" && typeof c.text === "string"; });
+      if (texts.length) {
+        const joined = texts.map(function (c) { return c.text; }).join("\n");
+        try {
+          return JSON.parse(joined);
+        } catch (_e) {
+          return { text: joined };
+        }
+      }
+    }
+    return result;
+  }
+
+  async function runLiveTool() {
+    const tool = state.selectedTool;
+    const rail = RAILS[tool.rail];
+    const args = getTypedValues(tool, true);
+    const runBtn = document.getElementById("btn-run");
+    const metaEl = document.getElementById("response-meta");
+    const outEl = document.getElementById("response-output");
+
+    runBtn.disabled = true;
+    runBtn.textContent = "Running...";
+    metaEl.textContent = "POST " + rail.endpoint + " (" + tool.mcpTool + ")...";
+    outEl.textContent = "Waiting for live Cloudflare Worker response...";
+
+    const started = performance.now();
+    try {
+      const resp = await fetch(rail.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream"
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: tool.mcpTool,
+            arguments: args
+          }
+        })
+      });
+      const elapsedMs = Math.round(performance.now() - started);
+      const raw = await resp.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (_e) {
+        parsed = { rawText: raw };
+      }
+      const clean = unwrapMcpPayload(parsed);
+      state.lastOutput = JSON.stringify(clean, null, 2);
+      outEl.textContent = state.lastOutput;
+      metaEl.textContent = "HTTP " + resp.status + " · " + elapsedMs + " ms · " + rail.endpoint;
+      metaEl.className = "small mono " + (resp.ok ? "green" : "red");
+    } catch (err) {
+      const elapsedMs = Math.round(performance.now() - started);
+      metaEl.textContent = "Error after " + elapsedMs + " ms: " + (err && err.message ? err.message : String(err));
+      metaEl.className = "small mono red";
+      outEl.textContent = String(err);
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = "\u25b6 Run Live Tool";
+    }
+  }
+
+  function wireTabs() {
+    document.querySelectorAll(".tab-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.tab === state.activeTab);
+        });
+        updateCodeSnippet();
+      });
+    });
+    document.getElementById("btn-run").addEventListener("click", runLiveTool);
+    document.getElementById("btn-copy-resp").addEventListener("click", function (e) {
+      copyText(state.lastOutput || document.getElementById("response-output").textContent, e.currentTarget);
+    });
+    document.getElementById("btn-copy-snippet").addEventListener("click", function (e) {
+      copyText(document.getElementById("snippet-code").textContent, e.currentTarget);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    renderToolList();
+    renderForm();
+    wireTabs();
+    runLiveTool();
+  });
+})();
+
+  </script>
+</body>
+</html>

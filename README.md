@@ -1,6 +1,10 @@
 # `@moni73/defi-agent-tools`
 
+[![Live Tool Playground](https://img.shields.io/badge/Live%20Playground-GitHub%20Pages-00d395?style=for-the-badge)](https://adityawirawan002.github.io/defi-agent-tools/)
+
 Zero-dependency ESM + TypeScript AI-agent toolpack for **non-custodial DeFi & prediction market execution** across **Vercel AI SDK**, **OpenAI Node SDK**, **Anthropic SDK**, and **LangChain.js**.
+
+**Interactive Browser Playground (test all 10 live tools with zero setup):** [https://adityawirawan002.github.io/defi-agent-tools/](https://adityawirawan002.github.io/defi-agent-tools/)
 
 - **Zero runtime dependencies** — pure native ESM (`fetch` + JSON-RPC) with full `.d.ts` TypeScript declarations.
 - **Zero API keys, zero KYC, zero custody** — private keys never enter this library or its backing Cloudflare Workers.
