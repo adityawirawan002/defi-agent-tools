@@ -87,6 +87,13 @@
       border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 0.85rem;
     }
     input:focus, select:focus { outline: none; border-color: var(--accent-2); }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .preset-chip {
+      background: var(--surface-2); color: var(--accent-2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 2px 7px; font-family: var(--mono); font-size: 0.72rem;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .preset-chip:hover { border-color: var(--accent); background: rgba(0, 211, 149, 0.12); color: var(--text); }
     .run-bar {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
     }
@@ -108,7 +115,14 @@
     .red { color: var(--danger); }
     footer {
       margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border);
-      color: var(--muted); font-size: 0.8rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      color: var(--muted); font-size: 0.8rem; display: flex; flex-direction: column; gap: 10px;
+    }
+    .eco-grid { display: flex; flex-direction: column; gap: 6px; }
+    .eco-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+    .eco-tag {
+      font-family: var(--mono); font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--accent); background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px;
     }
   </style>
 </head>
@@ -117,11 +131,11 @@
     <header>
       <div>
         <h1>DeFi AI-Agent Tool Playground</h1>
-        <p class="subtitle">Test all 13 keyless, non-custodial tools in <code>@moni73/defi-agent-tools@1.1.0</code> live against our 5 CORS-enabled Cloudflare Worker MCP &amp; REST APIs.</p>
+        <p class="subtitle">Test all 13 keyless, non-custodial tools in <code>@moni73/defi-agent-tools@1.2.0</code> live against our 5 CORS-enabled Cloudflare Worker MCP &amp; REST APIs.</p>
       </div>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://sharp.monis.dpdns.org/?tab=copy&amp;src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9889; Sharp Polymarket</a>
-        <a class="btn" href="https://funding.monis.dpdns.org/polymarket-perps-funding?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128200; Polymarket Perps Funding</a>
+        <a class="btn" href="https://sharp.monis.dpdns.org/perps/OPENAI-USD?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128200; Polymarket Perps</a>
         <a class="btn" href="https://arb.monis.dpdns.org/polymarket-vs-kalshi-arbitrage?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9878; Poly vs Kalshi Arb</a>
         <a class="btn" href="https://swap.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128737; Solana Rug-Shield Swap</a>
         <a class="btn" href="https://route.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#127760; 59-Chain AgentRoute</a>
@@ -170,11 +184,37 @@
 
     <footer>
       <div>100% Free Read/Quote/Unsigned Calls · Zero API Keys · Zero Custody · Protocol-native fees apply only when a user signs and executes an on-chain trade in their own wallet.</div>
-      <div>
-        <a href="https://adityawirawan002.github.io/polymarket-clob-v2-starter/" target="_blank" rel="noopener noreferrer">CLOB V2 Starter</a> &middot;
-        <a href="https://adityawirawan002.github.io/polymarket-copy-trading-bot/" target="_blank" rel="noopener noreferrer">Whale Copy Simulator</a> &middot;
-        <a href="https://github.com/adityawirawan002/defi-agent-tools-py" target="_blank" rel="noopener noreferrer">Python Twin</a>
-      </div>
+      <nav class="eco-grid" aria-label="Ecosystem &amp; Live Flagships">
+        <div class="eco-row">
+          <span class="eco-tag">Live Data Flagships</span>
+          <a href="https://sharp.monis.dpdns.org/perps/OPENAI-USD" target="_blank" rel="noopener noreferrer">/perps/OPENAI-USD</a>
+          <a href="https://sharp.monis.dpdns.org/perps/H100-USD" target="_blank" rel="noopener noreferrer">/perps/H100-USD</a>
+          <a href="https://funding.monis.dpdns.org/funding/BTC" target="_blank" rel="noopener noreferrer">/funding/BTC</a>
+          <a href="https://route.monis.dpdns.org/bridge/base-to-polygon" target="_blank" rel="noopener noreferrer">/bridge/base-to-polygon</a>
+          <a href="https://swap.monis.dpdns.org/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" target="_blank" rel="noopener noreferrer">/token/JUP (Rug-Shield)</a>
+        </div>
+        <div class="eco-row">
+          <span class="eco-tag">Starters &amp; SDKs</span>
+          <a href="https://adityawirawan002.github.io/polymarket-clob-v2-starter/" target="_blank" rel="noopener noreferrer">polymarket-clob-v2-starter</a>
+          <a href="https://github.com/adityawirawan002/solana-token-rug-monitor" target="_blank" rel="noopener noreferrer">solana-token-rug-monitor</a>
+          <a href="https://adityawirawan002.github.io/polymarket-copy-trading-bot/" target="_blank" rel="noopener noreferrer">Whale Copy Simulator</a>
+          <a href="https://github.com/adityawirawan002/defi-agent-tools-py" target="_blank" rel="noopener noreferrer">defi-agent-tools-py</a>
+        </div>
+        <div class="eco-row">
+          <span class="eco-tag">HF Spaces (7)</span>
+          <a href="https://huggingface.co/spaces/Moni73/polymarket-whale-radar" target="_blank" rel="noopener noreferrer">Whale Radar</a>
+          <a href="https://huggingface.co/spaces/Moni73/solana-rug-shield-swap" target="_blank" rel="noopener noreferrer">Solana Rug-Shield</a>
+          <a href="https://huggingface.co/spaces/Moni73/agentroute-crosschain-swap" target="_blank" rel="noopener noreferrer">59-Chain AgentRoute</a>
+          <a href="https://huggingface.co/spaces/Moni73/polymarket-kalshi-arb-scanner" target="_blank" rel="noopener noreferrer">Poly-Kalshi Arb</a>
+          <a href="https://huggingface.co/spaces/Moni73/defi-funding-yield-radar" target="_blank" rel="noopener noreferrer">Funding &amp; Yield</a>
+          <a href="https://huggingface.co/spaces/Moni73/polymarket-clob-v2-playground" target="_blank" rel="noopener noreferrer">CLOB V2 Playground</a>
+          <a href="https://huggingface.co/spaces/Moni73/defi-agent-tools-playground" target="_blank" rel="noopener noreferrer">13-Tool AI Playground</a>
+        </div>
+        <div class="eco-row">
+          <span class="eco-tag">HF Open Dataset</span>
+          <a href="https://huggingface.co/datasets/Moni73/polymarket-whale-uma-perps-snapshot" target="_blank" rel="noopener noreferrer">Moni73/polymarket-whale-uma-perps-snapshot (Whales, UMA &amp; 89 Perps)</a>
+        </div>
+      </nav>
     </footer>
   </div>
   <script>
@@ -360,13 +400,22 @@
       name: "polymarketPerpsFunding",
       pyName: "polymarket_perps_funding",
       mcpTool: "get_polymarket_perps_funding",
-      restPath: "/api/polymarket-perps",
+      restBase: "https://sharp.monis.dpdns.org",
+      restPath: "/api/perps",
       rail: "funding",
-      description: "Scan 89 live Polymarket Perpetual markets (pre_ipo, commodity/GPU, equity, index, crypto) for 1h funding APR & OI.",
+      description: "Scan 89 live Polymarket Perpetual markets via sharp.monis.dpdns.org/api/perps (pre_ipo, commodity/GPU, equity, index, crypto) with case-insensitive symbol, category, sort (apr|oi), and limit filters.",
       fields: [
+        {
+          key: "symbol",
+          mcpKey: "symbol",
+          label: "Symbol (case-insensitive, optional)",
+          type: "text",
+          value: "",
+          placeholder: "e.g. OPENAI-USD, H100-USD, BTC-USD",
+          presets: ["OPENAI-USD", "H100-USD", "BTC-USD", ""]
+        },
         { key: "category", mcpKey: "category", label: "Category", type: "select", options: ["all", "pre_ipo", "commodity", "equity", "index", "crypto"], value: "all" },
         { key: "sort", mcpKey: "sort", label: "Sort By", type: "select", options: ["apr", "oi"], value: "apr" },
-        { key: "symbol", mcpKey: "symbol", label: "Symbol Filter (optional)", type: "text", value: "" },
         { key: "limit", mcpKey: "limit", label: "Limit (1-100)", type: "number", value: 5 }
       ]
     },
@@ -462,7 +511,8 @@
       }
     });
     const q = qs.toString();
-    return rail.endpoint + tool.restPath + (q ? "?" + q : "");
+    const base = tool.restBase || rail.endpoint;
+    return base + tool.restPath + (q ? "?" + q : "");
   }
 
   function updateCodeSnippet() {
@@ -530,8 +580,11 @@
     const rail = RAILS[tool.rail];
     document.getElementById("tool-title").textContent = tool.name + "()";
     document.getElementById("tool-desc").textContent = tool.description;
+    const restLabel = tool.restBase
+      ? tool.restBase.replace(/^https?:\/\//, "") + tool.restPath
+      : tool.restPath;
     document.getElementById("tool-rail-pill").textContent =
-      rail.label + (rail.transport === "rest" ? " · REST: " + tool.restPath : " · MCP: " + tool.mcpTool);
+      rail.label + (rail.transport === "rest" ? " · REST: " + restLabel : " · MCP: " + tool.mcpTool);
 
     const form = document.getElementById("param-form");
     clear(form);
@@ -557,6 +610,7 @@
         input = el("input");
         input.type = f.type;
         if (f.step) input.step = f.step;
+        if (f.placeholder) input.placeholder = f.placeholder;
         input.value = String(f.value);
       }
 
@@ -570,6 +624,21 @@
       });
 
       wrap.appendChild(input);
+      if (Array.isArray(f.presets) && f.presets.length) {
+        const presetRow = el("div", "preset-row");
+        for (let p = 0; p < f.presets.length; p++) {
+          const val = f.presets[p];
+          const chip = el("button", "preset-chip", val === "" ? "All" : val);
+          chip.type = "button";
+          chip.addEventListener("click", function () {
+            input.value = val;
+            state.values[f.key] = val;
+            updateCodeSnippet();
+          });
+          presetRow.appendChild(chip);
+        }
+        wrap.appendChild(presetRow);
+      }
       form.appendChild(wrap);
     }
 

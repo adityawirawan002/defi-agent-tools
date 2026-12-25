@@ -1,6 +1,6 @@
 {
   "name": "@moni73/defi-agent-tools",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Zero-dependency ESM/TypeScript AI-agent toolpack (13 live tools) for Polymarket CLOB V2, Polymarket Perps (89 markets) & 8-venue perp funding arb, Polymarket vs Kalshi arbitrage, Solana Rug-Shield + Jupiter Ultra V2, and 59-chain AgentRoute swaps & bridges.",
   "type": "module",
   "main": "./src/index.mjs",

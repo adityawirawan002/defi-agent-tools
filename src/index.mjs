@@ -7,7 +7,8 @@
  *
  * Backing keyless Cloudflare Worker endpoints (MCP 2025-03-26 + JSON REST):
  * - Polymarket CLOB V2 (Sharp): https://sharp.monis.dpdns.org/mcp
- * - Polymarket Perps (89 markets) & 8-Venue FundingRadar: https://funding.monis.dpdns.org
+ * - Polymarket Perps (89 markets, symbol/category/sort/limit): https://sharp.monis.dpdns.org/api/perps
+ * - 8-Venue FundingRadar: https://funding.monis.dpdns.org
  * - Polymarket vs Kalshi CrossArb: https://arb.monis.dpdns.org
  * - Solana Rug-Shield + Jupiter Ultra V2: https://swap.monis.dpdns.org/mcp
  * - 59-Chain AgentRoute Swap & Bridge: https://route.monis.dpdns.org/mcp
@@ -15,11 +16,15 @@
  * Private keys are never accepted, transmitted, or stored by this package.
  */
 
-export const PACKAGE_VERSION = "1.1.0";
+export const PACKAGE_VERSION = "1.2.0";
 
 export const DEFAULT_SHARP_MCP_URL =
   (typeof process !== "undefined" && process.env?.SHARP_MCP_URL) ||
   "https://sharp.monis.dpdns.org/mcp";
+
+export const DEFAULT_SHARP_PERPS_API_URL =
+  (typeof process !== "undefined" && process.env?.SHARP_PERPS_API_URL) ||
+  "https://sharp.monis.dpdns.org/api/perps";
 
 export const DEFAULT_SWAP_MCP_URL =
   (typeof process !== "undefined" && process.env?.SWAP_MCP_URL) ||
@@ -530,14 +535,28 @@ export async function agentRouteBridgeQuote(params, options = {}) {
 // ---------------------------------------------------------------------------
 
 export async function polymarketPerpsFunding(params = {}, options = {}) {
-  const category = pick(params, "category");
-  const sort = pick(params, "sort");
-  const symbol = pick(params, "symbol");
-  const limit = pick(params, "limit");
-  const url = resolveRestUrl(
-    options.endpoint ?? DEFAULT_FUNDING_API_URL,
-    "/api/polymarket-perps"
-  );
+  const normalized = typeof params === "string" ? { symbol: params } : params ?? {};
+  const category = pick(normalized, "category");
+  const sort = pick(normalized, "sort");
+  const rawSymbol = pick(normalized, "symbol");
+  const symbol =
+    typeof rawSymbol === "string" && rawSymbol.trim()
+      ? rawSymbol.trim()
+      : undefined;
+  const limit = pick(normalized, "limit");
+  let url;
+  if (options.endpoint) {
+    const clean = String(options.endpoint).replace(/\/+$/, "");
+    if (clean.includes("/api/")) {
+      url = clean;
+    } else if (clean.includes("funding.monis.dpdns.org")) {
+      url = `${clean}/api/polymarket-perps`;
+    } else {
+      url = `${clean}/api/perps`;
+    }
+  } else {
+    url = resolveRestUrl(DEFAULT_SHARP_PERPS_API_URL, "/api/perps");
+  }
   return callJsonApi(url, { category, sort, symbol, limit }, options);
 }
 
@@ -971,10 +990,15 @@ export const TOOL_SPECS = Object.freeze([
     name: "polymarketPerpsFunding",
     rail: "funding",
     description:
-      "Scan live Polymarket Perpetuals (89 markets across pre_ipo, commodity/GPU, equity, index, crypto) for 1h funding APR, open interest USD, mark/index price, and long/short positioning.",
+      "Scan live Polymarket Perpetuals (89 markets across pre_ipo, commodity/GPU, equity, index, crypto) via sharp.monis.dpdns.org/api/perps for 1h funding APR, open interest USD, mark/index price, and long/short positioning. Supports case-insensitive symbol filtering (e.g. 'OPENAI-USD', 'H100-USD', 'BTC-USD').",
     parameters: {
       type: "object",
       properties: {
+        symbol: {
+          type: "string",
+          description:
+            "Optional case-insensitive market symbol or base asset filter (e.g. 'OPENAI-USD', 'H100-USD', 'OPENAI', 'BTC-USD').",
+        },
         category: {
           type: "string",
           enum: ["all", "pre_ipo", "commodity", "equity", "index", "crypto"],
@@ -984,10 +1008,6 @@ export const TOOL_SPECS = Object.freeze([
           type: "string",
           enum: ["apr", "oi"],
           description: "Sort markets by absolute funding APR ('apr') or open interest USD ('oi').",
-        },
-        symbol: {
-          type: "string",
-          description: "Optional market symbol or base asset filter (e.g. 'OPENAI', 'H100-USD', 'BTC').",
         },
         limit: {
           type: "integer",
@@ -1182,13 +1202,13 @@ export async function dispatchTool(name, args = {}, options = {}) {
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
+ *   endpoints?: { polymarket?: string, sharpPerps?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
  * }} [zodOrSchemaHelper]
  * @param {{
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
+ *   endpoints?: { polymarket?: string, sharpPerps?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
  * }} [extraOptions]
  */
 export function createVercelAiTools(zodOrSchemaHelper, extraOptions = {}) {
@@ -1209,7 +1229,10 @@ export function createVercelAiTools(zodOrSchemaHelper, extraOptions = {}) {
       continue;
     }
     const schema = schemaHelper(spec.parameters);
-    const endpoint = opts.endpoints?.[spec.rail];
+    const endpoint =
+      spec.name === "polymarketPerpsFunding"
+        ? opts.endpoints?.sharpPerps ?? opts.endpoints?.[spec.rail]
+        : opts.endpoints?.[spec.rail];
     const callOpts = {
       ...(endpoint ? { endpoint } : {}),
       ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
@@ -1234,7 +1257,7 @@ export function createVercelAiTools(zodOrSchemaHelper, extraOptions = {}) {
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
+ *   endpoints?: { polymarket?: string, sharpPerps?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
  * }} [options]
  */
 export function createLangChainTools(toolFactory, options = {}) {
@@ -1253,7 +1276,10 @@ export function createLangChainTools(toolFactory, options = {}) {
     if (selectedNames && !selectedNames.has(spec.name)) {
       continue;
     }
-    const endpoint = options.endpoints?.[spec.rail];
+    const endpoint =
+      spec.name === "polymarketPerpsFunding"
+        ? options.endpoints?.sharpPerps ?? options.endpoints?.[spec.rail]
+        : options.endpoints?.[spec.rail];
     const callOpts = {
       ...(endpoint ? { endpoint } : {}),
       ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),

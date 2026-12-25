@@ -1,5 +1,6 @@
 export declare const PACKAGE_VERSION: string;
 export declare const DEFAULT_SHARP_MCP_URL: string;
+export declare const DEFAULT_SHARP_PERPS_API_URL: string;
 export declare const DEFAULT_SWAP_MCP_URL: string;
 export declare const DEFAULT_ROUTE_MCP_URL: string;
 export declare const DEFAULT_FUNDING_API_URL: string;
@@ -173,9 +174,9 @@ export interface AgentRouteBridgeQuoteParams {
 }
 
 export interface PolymarketPerpsFundingParams {
+  symbol?: string;
   category?: "all" | "pre_ipo" | "commodity" | "equity" | "index" | "crypto" | string;
   sort?: "apr" | "oi" | string;
-  symbol?: string;
   limit?: number;
 }
 
@@ -225,6 +226,7 @@ export type SchemaHelper<TSchema = JsonSchemaObject> = (
 
 export interface AdapterEndpoints {
   polymarket?: string;
+  sharpPerps?: string;
   solana?: string;
   agentroute?: string;
   funding?: string;
@@ -324,7 +326,7 @@ export declare function agentRouteBridgeQuote(
 ): Promise<JsonObject>;
 
 export declare function polymarketPerpsFunding(
-  params?: PolymarketPerpsFundingParams,
+  params?: string | PolymarketPerpsFundingParams,
   options?: CallOptions
 ): Promise<JsonObject>;
 

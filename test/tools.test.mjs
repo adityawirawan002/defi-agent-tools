@@ -11,9 +11,11 @@ import {
   DEFAULT_FUNDING_API_URL,
   DEFAULT_ROUTE_MCP_URL,
   DEFAULT_SHARP_MCP_URL,
+  DEFAULT_SHARP_PERPS_API_URL,
   DEFAULT_SWAP_MCP_URL,
   DeFiToolError,
   OPENAI_TOOLS,
+  PACKAGE_VERSION,
   POLYMARKET_BUILDER_CODE,
   SOLANA_REFERRAL_ACCOUNT,
   TOOL_FUNCTIONS,
@@ -73,6 +75,8 @@ function makeMockFetch(responder) {
 }
 
 test("offline: exports exact 13 tools and valid OpenAI/Anthropic schemas", () => {
+  assert.equal(PACKAGE_VERSION, "1.2.0");
+  assert.equal(DEFAULT_SHARP_PERPS_API_URL, "https://sharp.monis.dpdns.org/api/perps");
   assert.equal(TOOL_SPECS.length, 13);
   assert.deepEqual(
     TOOL_SPECS.map((s) => s.name),
@@ -95,6 +99,22 @@ test("offline: exports exact 13 tools and valid OpenAI/Anthropic schemas", () =>
     assert.equal(typeof t.description, "string");
     assert.equal(t.input_schema.type, "object");
     assert.equal(t.input_schema.additionalProperties, false);
+  }
+
+  // Verify polymarketPerpsFunding exposes symbol, category, sort, limit across OpenAI, Anthropic, and Vercel AI SDK
+  const openaiPerps = OPENAI_TOOLS.find((t) => t.function.name === "polymarketPerpsFunding");
+  const anthropicPerps = ANTHROPIC_TOOLS.find((t) => t.name === "polymarketPerpsFunding");
+  const vercelPerps = createVercelAiTools({ tools: ["polymarketPerpsFunding"] }).polymarketPerpsFunding;
+  for (const schema of [
+    openaiPerps.function.parameters,
+    anthropicPerps.input_schema,
+    vercelPerps.parameters,
+    vercelPerps.inputSchema,
+  ]) {
+    assert.equal(schema.properties.symbol.type, "string");
+    assert.deepEqual(schema.properties.sort.enum, ["apr", "oi"]);
+    assert.ok(schema.properties.category.enum.includes("pre_ipo"));
+    assert.equal(schema.properties.limit.type, "integer");
   }
 });
 
@@ -164,7 +184,7 @@ test("offline: 3 new Perps funding & CrossArb REST functions build exact query U
   const opts = { fetchImpl };
 
   const r1 = await polymarketPerpsFunding(
-    { category: "pre_ipo", sort: "apr", symbol: "OPENAI", limit: 3 },
+    { category: "pre_ipo", sort: "apr", symbol: "OPENAI-USD", limit: 3 },
     opts
   );
   const r2 = await perpFundingArb({ symbol: "BTC", dexOnly: true, limit: 4 }, opts);
@@ -176,12 +196,18 @@ test("offline: 3 new Perps funding & CrossArb REST functions build exact query U
   );
   const r5 = await dispatchTool("get_polymarket_perps_funding", { limit: 3 }, opts);
   const r6 = await dispatchTool("polymarket_kalshi_arb", { limit: 2 }, opts);
+  const r7 = await polymarketPerpsFunding("  openai-usd  ", opts);
+  const r8 = await dispatchTool("polymarket_perps_funding", { symbol: "H100-USD", sort: "oi" }, opts);
+  const r9 = await polymarketPerpsFunding(
+    { symbol: "BTC-USD" },
+    { fetchImpl, endpoint: "https://funding.monis.dpdns.org" }
+  );
 
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 9);
   assert.equal(calls[0].method, "GET");
   assert.equal(
     calls[0].url,
-    `${DEFAULT_FUNDING_API_URL}/api/polymarket-perps?category=pre_ipo&sort=apr&symbol=OPENAI&limit=3`
+    `${DEFAULT_SHARP_PERPS_API_URL}?category=pre_ipo&sort=apr&symbol=OPENAI-USD&limit=3`
   );
   assert.equal(
     calls[1].url,
@@ -192,14 +218,20 @@ test("offline: 3 new Perps funding & CrossArb REST functions build exact query U
     calls[3].url,
     `${DEFAULT_FUNDING_API_URL}/api/opportunities?symbol=ETH&dexOnly=true&limit=2`
   );
-  assert.equal(calls[4].url, `${DEFAULT_FUNDING_API_URL}/api/polymarket-perps?limit=3`);
+  assert.equal(calls[4].url, `${DEFAULT_SHARP_PERPS_API_URL}?limit=3`);
   assert.equal(calls[5].url, `${DEFAULT_ARB_API_URL}/api/spreads?limit=2`);
+  assert.equal(calls[6].url, `${DEFAULT_SHARP_PERPS_API_URL}?symbol=openai-usd`);
+  assert.equal(calls[7].url, `${DEFAULT_SHARP_PERPS_API_URL}?sort=oi&symbol=H100-USD`);
+  assert.equal(calls[8].url, "https://funding.monis.dpdns.org/api/polymarket-perps?symbol=BTC-USD");
   assert.equal(r1.ok, true);
   assert.equal(r2.ok, true);
   assert.equal(r3.ok, true);
   assert.equal(r4.ok, true);
   assert.equal(r5.ok, true);
   assert.equal(r6.ok, true);
+  assert.equal(r7.ok, true);
+  assert.equal(r8.ok, true);
+  assert.equal(r9.ok, true);
 
   const apiErr = makeMockFetch(() => ({ status: 200, json: { ok: false, error: "bad filter" } }));
   await assert.rejects(
@@ -415,9 +447,21 @@ test("live: 59-Chain AgentRoute (route.monis.dpdns.org) smoke tests", { skip: SK
 test("live: Polymarket Perps Funding, 8-Venue Perp Arb & Poly vs Kalshi CrossArb smoke tests", { skip: SKIP_LIVE }, async () => {
   const perps = await polymarketPerpsFunding({ category: "pre_ipo", sort: "apr", limit: 3 });
   assert.equal(perps.ok, true);
+  assert.equal(perps.service, "sharp");
   assert.equal(perps.venue, "polymarket_perps");
   assert.ok(Array.isArray(perps.markets) && perps.markets.length > 0, "Expected Polymarket Perps markets");
   assert.ok(typeof perps.totalMarkets === "number" && perps.totalMarkets >= 50);
+
+  const openaiPerp = await polymarketPerpsFunding({ symbol: "OPENAI-USD" });
+  assert.equal(openaiPerp.ok, true);
+  assert.equal(openaiPerp.service, "sharp");
+  assert.equal(openaiPerp.symbol, "OPENAI-USD");
+  assert.ok(Array.isArray(openaiPerp.markets) && openaiPerp.markets.length === 1);
+  assert.equal(openaiPerp.markets[0].symbol, "OPENAI-USD");
+
+  const openaiLower = await dispatchTool("polymarket_perps_funding", { symbol: "openai-usd" });
+  assert.equal(openaiLower.ok, true);
+  assert.equal(openaiLower.markets?.[0]?.symbol, "OPENAI-USD");
 
   const fundingArb = await perpFundingArb({ dexOnly: true, limit: 3 });
   assert.equal(fundingArb.ok, true);
