@@ -1,0 +1,326 @@
+export declare const PACKAGE_VERSION: string;
+export declare const DEFAULT_SHARP_MCP_URL: string;
+export declare const DEFAULT_SWAP_MCP_URL: string;
+export declare const DEFAULT_ROUTE_MCP_URL: string;
+export declare const POLYMARKET_BUILDER_CODE: string;
+export declare const SOLANA_REFERRAL_ACCOUNT: string;
+
+export type ToolRail = "polymarket" | "solana" | "agentroute";
+
+export type ToolName =
+  | "polymarketWhales"
+  | "polymarketTopWhales"
+  | "polymarketMirrorWallet"
+  | "polymarketUmaDisputes"
+  | "polymarketBuildClobV2Order"
+  | "solanaRugCheck"
+  | "solanaSwapQuote"
+  | "solanaSafeSwapPlan"
+  | "agentRouteQuote"
+  | "agentRouteBridgeQuote";
+
+export type JsonObject = Record<string, unknown>;
+
+export interface CallOptions {
+  endpoint?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export interface DeFiToolErrorMeta {
+  statusCode?: number | null;
+  payload?: unknown;
+}
+
+export declare class DeFiToolError extends Error {
+  statusCode: number | null;
+  payload: unknown;
+  constructor(message: string, meta?: DeFiToolErrorMeta);
+}
+
+export interface PolymarketWhalesParams {
+  minUsd?: number;
+  min_usd?: number;
+  limit?: number;
+  query?: string;
+}
+
+export interface PolymarketTopWhalesParams {
+  timePeriod?: "day" | "week" | "month" | "all";
+  time_period?: "day" | "week" | "month" | "all";
+  sortBy?: "PNL" | "VOLUME";
+  sort_by?: "PNL" | "VOLUME";
+  limit?: number;
+}
+
+export interface PolymarketMirrorWalletParams {
+  address: string;
+  limit?: number;
+  sortBy?: "CURRENT_VALUE" | "CASHPNL" | "PERCENTPNL" | "SIZE";
+  sort_by?: "CURRENT_VALUE" | "CASHPNL" | "PERCENTPNL" | "SIZE";
+}
+
+export interface PolymarketUmaDisputesParams {
+  status?: "all" | "disputed" | "proposed";
+  limit?: number;
+  minVolume?: number;
+  min_volume?: number;
+}
+
+export interface PolymarketBuildClobV2OrderParams {
+  price: number;
+  tokenId?: string;
+  token_id?: string;
+  slug?: string;
+  conditionId?: string;
+  condition_id?: string;
+  outcome?: string;
+  side?: "BUY" | "SELL";
+  usd?: number;
+  shares?: number;
+  orderType?: "GTC" | "FAK";
+  order_type?: "GTC" | "FAK";
+  signatureType?: 0 | 1 | 2;
+  signature_type?: 0 | 1 | 2;
+  maker?: string;
+  signer?: string;
+}
+
+export interface SolanaRugCheckParams {
+  mint: string;
+}
+
+export interface SolanaSwapQuoteParams {
+  inputMint?: string;
+  input_mint?: string;
+  outputMint?: string;
+  output_mint?: string;
+  amount?: string;
+  amountUi?: number;
+  amount_ui?: number;
+  taker?: string;
+  slippageBps?: number;
+  slippage_bps?: number;
+}
+
+export interface SolanaSafeSwapPlanParams {
+  inputMint?: string;
+  input_mint?: string;
+  outputMint?: string;
+  output_mint?: string;
+  amountUi?: number;
+  amount_ui?: number;
+  taker?: string;
+  slippageBps?: number;
+  slippage_bps?: number;
+}
+
+export type AgentRouteChain =
+  | "base"
+  | "arbitrum"
+  | "ethereum"
+  | "optimism"
+  | "polygon"
+  | "bsc"
+  | "solana";
+
+export interface AgentRouteQuoteParams {
+  chain: AgentRouteChain | string;
+  tokenIn?: string;
+  token_in?: string;
+  tokenOut?: string;
+  token_out?: string;
+  amountIn?: string;
+  amount_in?: string;
+  amountInRaw?: string;
+  amount_in_raw?: string;
+  tokenInDecimals?: number;
+  token_in_decimals?: number;
+  tokenOutDecimals?: number;
+  token_out_decimals?: number;
+  taker?: string;
+  slippageBps?: number;
+  slippage_bps?: number;
+  provider?: "kyberswap" | "paraswap" | "0x" | "auto";
+}
+
+export interface AgentRouteBridgeQuoteParams {
+  originChain?: string;
+  origin_chain?: string;
+  destinationChain?: string;
+  destination_chain?: string;
+  originCurrency?: string;
+  origin_currency?: string;
+  destinationCurrency?: string;
+  destination_currency?: string;
+  amount?: string;
+  amountRaw?: string;
+  amount_raw?: string;
+  originDecimals?: number;
+  origin_decimals?: number;
+  destinationDecimals?: number;
+  destination_decimals?: number;
+  user?: string;
+  recipient?: string;
+  slippageBps?: number;
+  slippage_bps?: number;
+  provider?: "relay" | "debridge" | "across" | "mayan" | "lifi" | "auto";
+}
+
+export interface JsonSchemaObject {
+  type: "object";
+  properties: Record<string, Record<string, unknown>>;
+  required?: string[];
+  additionalProperties?: boolean;
+}
+
+export interface ToolSpec {
+  readonly name: ToolName;
+  readonly rail: ToolRail;
+  readonly description: string;
+  readonly parameters: JsonSchemaObject;
+}
+
+export interface OpenAiToolDefinition {
+  readonly type: "function";
+  readonly function: {
+    readonly name: ToolName;
+    readonly description: string;
+    readonly parameters: JsonSchemaObject;
+  };
+}
+
+export interface AnthropicToolDefinition {
+  readonly name: ToolName;
+  readonly description: string;
+  readonly input_schema: JsonSchemaObject;
+}
+
+export type SchemaHelper<TSchema = JsonSchemaObject> = (
+  schema: JsonSchemaObject
+) => TSchema;
+
+export interface AdapterEndpoints {
+  polymarket?: string;
+  solana?: string;
+  agentroute?: string;
+}
+
+export interface VercelAiToolsOptions<TSchema = JsonSchemaObject> {
+  schemaHelper?: SchemaHelper<TSchema>;
+  jsonSchema?: SchemaHelper<TSchema>;
+  tools?: Array<ToolName | string>;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+  endpoints?: AdapterEndpoints;
+}
+
+export interface VercelAiToolEntry<TSchema = JsonSchemaObject> {
+  description: string;
+  parameters: TSchema;
+  inputSchema: TSchema;
+  execute: (args?: JsonObject) => Promise<JsonObject>;
+}
+
+export interface LangChainToolsOptions<TSchema = JsonSchemaObject> {
+  schemaHelper?: SchemaHelper<TSchema>;
+  tools?: Array<ToolName | string>;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+  endpoints?: AdapterEndpoints;
+}
+
+export type LangChainToolFactory<TTool = unknown, TSchema = JsonSchemaObject> = (
+  fn: (args?: JsonObject) => Promise<string>,
+  config: { name: ToolName; description: string; schema: TSchema }
+) => TTool;
+
+export declare function callMcpTool(
+  endpoint: string,
+  toolName: string,
+  args?: JsonObject,
+  options?: Omit<CallOptions, "endpoint">
+): Promise<JsonObject>;
+
+export declare function polymarketWhales(
+  params?: PolymarketWhalesParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function polymarketTopWhales(
+  params?: PolymarketTopWhalesParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function polymarketMirrorWallet(
+  params: string | PolymarketMirrorWalletParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function polymarketUmaDisputes(
+  params?: PolymarketUmaDisputesParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function polymarketBuildClobV2Order(
+  params: PolymarketBuildClobV2OrderParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function solanaRugCheck(
+  params: string | SolanaRugCheckParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function solanaSwapQuote(
+  params: SolanaSwapQuoteParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function solanaSafeSwapPlan(
+  params: SolanaSafeSwapPlanParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function agentRouteQuote(
+  params: AgentRouteQuoteParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function agentRouteBridgeQuote(
+  params: AgentRouteBridgeQuoteParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare const TOOL_SPECS: readonly ToolSpec[];
+export declare const OPENAI_TOOLS: readonly OpenAiToolDefinition[];
+export declare const ANTHROPIC_TOOLS: readonly AnthropicToolDefinition[];
+
+export declare const TOOL_FUNCTIONS: Readonly<{
+  polymarketWhales: typeof polymarketWhales;
+  polymarketTopWhales: typeof polymarketTopWhales;
+  polymarketMirrorWallet: typeof polymarketMirrorWallet;
+  polymarketUmaDisputes: typeof polymarketUmaDisputes;
+  polymarketBuildClobV2Order: typeof polymarketBuildClobV2Order;
+  solanaRugCheck: typeof solanaRugCheck;
+  solanaSwapQuote: typeof solanaSwapQuote;
+  solanaSafeSwapPlan: typeof solanaSafeSwapPlan;
+  agentRouteQuote: typeof agentRouteQuote;
+  agentRouteBridgeQuote: typeof agentRouteBridgeQuote;
+}>;
+
+export declare function dispatchTool(
+  name: ToolName | string,
+  args?: JsonObject | string | null,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function createVercelAiTools<TSchema = JsonSchemaObject>(
+  zodOrSchemaHelper?: SchemaHelper<TSchema> | VercelAiToolsOptions<TSchema>,
+  extraOptions?: Omit<VercelAiToolsOptions<TSchema>, "schemaHelper" | "jsonSchema">
+): Record<string, VercelAiToolEntry<TSchema>>;
+
+export declare function createLangChainTools<TTool = unknown, TSchema = JsonSchemaObject>(
+  toolFactory: LangChainToolFactory<TTool, TSchema>,
+  options?: LangChainToolsOptions<TSchema>
+): TTool[];

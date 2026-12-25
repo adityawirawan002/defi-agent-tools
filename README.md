@@ -1,0 +1,189 @@
+# `@moni73/defi-agent-tools`
+
+Zero-dependency ESM + TypeScript AI-agent toolpack for **non-custodial DeFi & prediction market execution** across **Vercel AI SDK**, **OpenAI Node SDK**, **Anthropic SDK**, and **LangChain.js**.
+
+- **Zero runtime dependencies** — pure native ESM (`fetch` + JSON-RPC) with full `.d.ts` TypeScript declarations.
+- **Zero API keys, zero KYC, zero custody** — private keys never enter this library or its backing Cloudflare Workers.
+- **10 live, typed tools** across 3 production Streamable HTTP MCP rails:
+  - **Polymarket CLOB V2 (`sharp.monis.dpdns.org`)** — whale trades, profitable whale leaderboard, wallet position mirror, UMA Optimistic Oracle disputes, unsigned EIP-712 CLOB V2 order builder.
+  - **Solana Rug-Shield + Jupiter Ultra V2 (`swap.monis.dpdns.org`)** — on-chain SPL/Token-2022 rug check, Jupiter Ultra V2 swap quotes, atomic pre-trade safe swap plans.
+  - **59-Chain AgentRoute (`route.monis.dpdns.org`)** — single-chain EVM/Solana DEX quotes & 59-chain cross-chain bridge quotes (Relay, Across, deBridge DLN, LI.FI, Mayan Swift).
+
+---
+
+## Install
+
+```bash
+npm i @moni73/defi-agent-tools
+```
+
+Requires Node.js `>=18.17` (built-in `fetch`) or any modern edge runtime (Cloudflare Workers, Deno, Bun).
+
+---
+
+## Quick Start
+
+### 1. Direct ESM / TypeScript (Zero Dependencies)
+
+```ts
+import {
+  polymarketTopWhales,
+  solanaSafeSwapPlan,
+  agentRouteBridgeQuote,
+} from "@moni73/defi-agent-tools";
+
+const whales = await polymarketTopWhales({ timePeriod: "week", limit: 5 });
+const plan = await solanaSafeSwapPlan({
+  inputMint: "SOL",
+  outputMint: "USDC",
+  amountUi: 0.25,
+});
+const bridge = await agentRouteBridgeQuote({
+  originChain: "base",
+  destinationChain: "arbitrum",
+  originCurrency: "ETH",
+  destinationCurrency: "ETH",
+  amount: "0.05",
+  provider: "auto",
+});
+```
+
+### 2. Vercel AI SDK (`ai`)
+
+```ts
+import { generateText, jsonSchema } from "ai";
+import { openai } from "@ai-sdk/openai";
+import { createVercelAiTools } from "@moni73/defi-agent-tools";
+
+const tools = createVercelAiTools(jsonSchema, {
+  tools: [
+    "polymarketTopWhales",
+    "polymarketUmaDisputes",
+    "solanaSafeSwapPlan",
+    "agentRouteBridgeQuote",
+  ],
+});
+
+const { text } = await generateText({
+  model: openai("gpt-4.1-mini"),
+  tools,
+  maxSteps: 4,
+  prompt: "Check top 3 weekly Polymarket whales and audit a 0.1 SOL -> USDC swap.",
+});
+```
+
+### 3. OpenAI Node SDK
+
+```ts
+import OpenAI from "openai";
+import { OPENAI_TOOLS, dispatchTool } from "@moni73/defi-agent-tools";
+
+const client = new OpenAI();
+const resp = await client.chat.completions.create({
+  model: "gpt-4.1-mini",
+  messages: [{ role: "user", content: "Audit USDC on Solana before quoting a swap." }],
+  tools: OPENAI_TOOLS,
+});
+
+for (const call of resp.choices[0].message.tool_calls ?? []) {
+  const result = await dispatchTool(call.function.name, call.function.arguments);
+  console.log(call.function.name, result);
+}
+```
+
+### 4. Anthropic SDK (`@anthropic-ai/sdk`)
+
+```ts
+import Anthropic from "@anthropic-ai/sdk";
+import { ANTHROPIC_TOOLS, dispatchTool } from "@moni73/defi-agent-tools";
+
+const anthropic = new Anthropic();
+const msg = await anthropic.messages.create({
+  model: "claude-sonnet-4-5",
+  max_tokens: 1024,
+  tools: ANTHROPIC_TOOLS,
+  messages: [{ role: "user", content: "Scan active Polymarket UMA disputes." }],
+});
+
+for (const block of msg.content) {
+  if (block.type === "tool_use") {
+    const result = await dispatchTool(block.name, block.input);
+    console.log(block.name, result);
+  }
+}
+```
+
+### 5. LangChain.js (`@langchain/core/tools`)
+
+```ts
+import { tool } from "@langchain/core/tools";
+import { createLangChainTools } from "@moni73/defi-agent-tools";
+
+const tools = createLangChainTools(tool, {
+  tools: ["polymarketWhales", "solanaRugCheck", "agentRouteQuote"],
+});
+```
+
+---
+
+## Tool Catalog (10 Functions)
+
+| Function | Backing Rail | Purpose |
+|---|---|---|
+| `polymarketWhales` | Sharp (`sharp.monis.dpdns.org`) | Live Polymarket whale prints ranked by conviction score |
+| `polymarketTopWhales` | Sharp (`sharp.monis.dpdns.org`) | Daily/weekly/monthly/all-time profitable whale leaderboard |
+| `polymarketMirrorWallet` | Sharp (`sharp.monis.dpdns.org`) | Live open positions & CLOB V2 mirror parameters for any `0x` wallet |
+| `polymarketUmaDisputes` | Sharp (`sharp.monis.dpdns.org`) | Active UMA Optimistic Oracle disputes & 2h challenge windows |
+| `polymarketBuildClobV2Order` | Sharp (`sharp.monis.dpdns.org`) | Unsigned EIP-712 CLOB V2 order payload for local signing |
+| `solanaRugCheck` | moni-swap (`swap.monis.dpdns.org`) | On-chain SPL/Token-2022 authority + DexScreener Rug-Shield audit |
+| `solanaSwapQuote` | moni-swap (`swap.monis.dpdns.org`) | Jupiter Ultra V2 swap quote + optional unsigned base64 tx |
+| `solanaSafeSwapPlan` | moni-swap (`swap.monis.dpdns.org`) | Atomic Rug-Shield check + Jupiter Ultra V2 swap plan |
+| `agentRouteQuote` | AgentRoute (`route.monis.dpdns.org`) | Single-chain EVM/Solana DEX quote (KyberSwap, ParaSwap, 0x, Jupiter) |
+| `agentRouteBridgeQuote` | AgentRoute (`route.monis.dpdns.org`) | 59-chain cross-chain bridge quote (Relay, Across, deBridge, LI.FI, Mayan) |
+
+`dispatchTool(name, args)` accepts both camelCase (`polymarketWhales`) and snake_case (`polymarket_whales`) tool names, plus JSON strings or plain objects.
+
+---
+
+## Transparent Non-Custodial Fee Disclosure
+
+All data scans, whale feeds, UMA dispute lookups, Rug-Shield checks, swap/bridge quotes, and unsigned order builds are **100% free**. Protocol-native integrator fees apply **only** when a user signs and executes an on-chain order or swap in their own wallet:
+
+| Rail | Executed Trade Fee | On-Chain Identifier | Live Web Terminal |
+|---|---|---|---|
+| **Polymarket CLOB V2 (Sharp)** | **15 bps taker / 5 bps maker** | Builder code `0xa5fb30003b1d2a747f6bfe19a75976b0ef9641641d351e20ee205c81adad1a88` | [sharp.monis.dpdns.org](https://sharp.monis.dpdns.org) |
+| **Solana Rug-Shield + Jupiter Ultra V2** | **50 bps gross / 40 bps net** | Jupiter Referral PDA `6Cso17UYVR6cJ83B7uudT8wpsLbrC5ithq3xuJyDs3VV` | [swap.monis.dpdns.org](https://swap.monis.dpdns.org) |
+| **59-Chain AgentRoute Swap & Bridge** | **20–40 bps** | Protocol-native integrator fee (Relay/Across/deBridge/LI.FI/KyberSwap/ParaSwap/0x) | [route.monis.dpdns.org](https://route.monis.dpdns.org) |
+
+---
+
+## Ecosystem & Twin Packages
+
+- **Python Twin (Zero-Dep, OpenAI Agents / LangChain / CrewAI)**: [github.com/adityawirawan002/defi-agent-tools-py](https://github.com/adityawirawan002/defi-agent-tools-py)
+- **Official MCP Registry Servers**:
+  - `io.github.adityawirawan002/sharp-polymarket` (`npx @moni73/sharp-poly-cli`) — `https://sharp.monis.dpdns.org/mcp`
+  - `io.github.adityawirawan002/solana-rug-swap` (`npx @moni73/solana-rug-swap-mcp`) — `https://swap.monis.dpdns.org/mcp`
+  - `io.github.adityawirawan002/agentroute` (`npx @moni73/swap-widget`) — `https://route.monis.dpdns.org/mcp`
+- **Browser Extensions (MV3, Firefox & Chrome)**:
+  - [solana-rug-shield-extension](https://github.com/adityawirawan002/solana-rug-shield-extension)
+  - [sharp-polymarket-overlay](https://github.com/adityawirawan002/sharp-polymarket-overlay)
+
+---
+
+## Tests & Examples
+
+```bash
+# Run offline unit tests + live read-only smoke tests across all 3 Cloudflare Workers
+npm test
+
+# Offline unit tests only
+SKIP_LIVE=1 npm test
+
+# Run runnable zero-dependency examples
+node examples/openai-node-defi-agent.mjs
+node examples/vercel-ai-sdk-defi.mjs
+```
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

@@ -1,0 +1,57 @@
+{
+  "name": "@moni73/defi-agent-tools",
+  "version": "1.0.0",
+  "description": "Zero-dependency ESM/TypeScript AI-agent toolpack for non-custodial Polymarket CLOB V2, Solana Rug-Shield + Jupiter Ultra V2, and 59-chain AgentRoute swaps & bridges (Vercel AI SDK, OpenAI Node SDK, Anthropic SDK, LangChain.js).",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src/",
+    "examples/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/tools.test.mjs"
+  },
+  "keywords": [
+    "ai-agents",
+    "defi",
+    "polymarket",
+    "clob-v2",
+    "solana",
+    "jupiter",
+    "rug-check",
+    "cross-chain",
+    "vercel-ai-sdk",
+    "openai",
+    "anthropic",
+    "langchain",
+    "mcp",
+    "typescript",
+    "non-custodial"
+  ],
+  "author": "Moni <adityawirawan002>",
+  "license": "MIT",
+  "homepage": "https://monis.dpdns.org/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adityawirawan002/defi-agent-tools.git"
+  },
+  "bugs": {
+    "url": "https://github.com/adityawirawan002/defi-agent-tools/issues"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
