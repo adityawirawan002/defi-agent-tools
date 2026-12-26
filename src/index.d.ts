@@ -5,10 +5,19 @@ export declare const DEFAULT_SWAP_MCP_URL: string;
 export declare const DEFAULT_ROUTE_MCP_URL: string;
 export declare const DEFAULT_FUNDING_API_URL: string;
 export declare const DEFAULT_ARB_API_URL: string;
+export declare const DEFAULT_FEED_URLS: Readonly<{
+  sharp: string;
+  funding: string;
+  arb: string;
+  yield: string;
+  swap: string;
+  route: string;
+}>;
 export declare const POLYMARKET_BUILDER_CODE: string;
 export declare const SOLANA_REFERRAL_ACCOUNT: string;
 
-export type ToolRail = "polymarket" | "solana" | "agentroute" | "funding" | "crossarb";
+export type FeedSource = "sharp" | "funding" | "arb" | "yield" | "swap" | "route";
+export type ToolRail = "polymarket" | "solana" | "agentroute" | "funding" | "crossarb" | "feeds";
 
 export type ToolName =
   | "polymarketWhales"
@@ -23,7 +32,9 @@ export type ToolName =
   | "agentRouteBridgeQuote"
   | "polymarketPerpsFunding"
   | "perpFundingArb"
-  | "polymarketKalshiArb";
+  | "polymarketKalshiArb"
+  | "getLiveDefiFeed"
+  | "getSolanaVerifiedTokens";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -191,6 +202,16 @@ export interface PolymarketKalshiArbParams {
   limit?: number;
 }
 
+export interface GetLiveDefiFeedParams {
+  source?: FeedSource | string;
+  limit?: number;
+}
+
+export interface GetSolanaVerifiedTokensParams {
+  symbol?: string;
+  limit?: number;
+}
+
 export interface JsonSchemaObject {
   type: "object";
   properties: Record<string, Record<string, unknown>>;
@@ -231,6 +252,7 @@ export interface AdapterEndpoints {
   agentroute?: string;
   funding?: string;
   crossarb?: string;
+  feeds?: string;
 }
 
 export interface VercelAiToolsOptions<TSchema = JsonSchemaObject> {
@@ -340,6 +362,19 @@ export declare function polymarketKalshiArb(
   options?: CallOptions
 ): Promise<JsonObject>;
 
+export declare function getLiveDefiFeed(
+  params?: FeedSource | GetLiveDefiFeedParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare function getSolanaVerifiedTokens(
+  params?: string | GetSolanaVerifiedTokensParams,
+  options?: CallOptions
+): Promise<JsonObject>;
+
+export declare const get_live_defi_feed: typeof getLiveDefiFeed;
+export declare const get_solana_verified_tokens: typeof getSolanaVerifiedTokens;
+
 export declare const TOOL_SPECS: readonly ToolSpec[];
 export declare const OPENAI_TOOLS: readonly OpenAiToolDefinition[];
 export declare const ANTHROPIC_TOOLS: readonly AnthropicToolDefinition[];
@@ -358,6 +393,8 @@ export declare const TOOL_FUNCTIONS: Readonly<{
   polymarketPerpsFunding: typeof polymarketPerpsFunding;
   perpFundingArb: typeof perpFundingArb;
   polymarketKalshiArb: typeof polymarketKalshiArb;
+  getLiveDefiFeed: typeof getLiveDefiFeed;
+  getSolanaVerifiedTokens: typeof getSolanaVerifiedTokens;
 }>;
 
 export declare function dispatchTool(

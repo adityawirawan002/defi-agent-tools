@@ -4,16 +4,17 @@
 
 Zero-dependency ESM + TypeScript AI-agent toolpack for **non-custodial DeFi & prediction market execution** across **Vercel AI SDK**, **OpenAI Node SDK**, **Anthropic SDK**, and **LangChain.js**.
 
-**Interactive Browser Playground (test all 13 live tools with zero setup):** [https://adityawirawan002.github.io/defi-agent-tools/](https://adityawirawan002.github.io/defi-agent-tools/)
+**Interactive Browser Playground (test all 15 live tools + 6× JSON Feed 1.1 live tester with zero setup):** [https://adityawirawan002.github.io/defi-agent-tools/](https://adityawirawan002.github.io/defi-agent-tools/)
 
 - **Zero runtime dependencies** — pure native ESM (`fetch` + JSON-RPC / JSON REST) with full `.d.ts` TypeScript declarations.
 - **Zero API keys, zero KYC, zero custody** — private keys never enter this library or its backing Cloudflare Workers.
-- **13 live, typed tools** across 5 production Cloudflare Worker rails:
+- **15 live, typed tools** across 6 production Cloudflare Worker rails & live JSON Feed 1.1 endpoints:
   - **Polymarket CLOB V2 (`sharp.monis.dpdns.org`)** — whale trades, profitable whale leaderboard, wallet position mirror, UMA Optimistic Oracle disputes, unsigned EIP-712 CLOB V2 order builder.
   - **Polymarket Perps (89 Markets) & 8-Venue FundingRadar (`sharp.monis.dpdns.org/api/perps` & `funding.monis.dpdns.org`)** — live Polymarket Perpetual 1h funding APR & OI across 89 markets with case-insensitive `symbol`, `category`, `sort` (`apr`|`oi`), and `limit` filtering (`pre_ipo` e.g. [OPENAI-USD](https://sharp.monis.dpdns.org/perps/OPENAI-USD), `commodity`/GPU e.g. [H100-USD](https://sharp.monis.dpdns.org/perps/H100-USD), `equity`, `index`, `crypto` e.g. [BTC-USD](https://sharp.monis.dpdns.org/perps/BTC-USD)), plus 8-venue perp funding-rate arbitrage (Hyperliquid, Binance, Bybit, Lighter, dYdX v4, Aster, Gate.io, Polymarket Perps).
   - **Polymarket vs Kalshi CrossArb (`arb.monis.dpdns.org`)** — live cross-venue prediction market arbitrage & spread divergences with exact Kalshi fee net edge.
-  - **Solana Rug-Shield + Jupiter Ultra V2 (`swap.monis.dpdns.org`)** — on-chain SPL/Token-2022 rug check, Jupiter Ultra V2 swap quotes, atomic pre-trade safe swap plans.
+  - **Solana Rug-Shield + Jupiter Ultra V2 (`swap.monis.dpdns.org`)** — on-chain SPL/Token-2022 rug check, curated verified Solana SPL token directory (`getSolanaVerifiedTokens`), Jupiter Ultra V2 swap quotes, atomic pre-trade safe swap plans.
   - **59-Chain AgentRoute (`route.monis.dpdns.org`)** — single-chain EVM/Solana DEX quotes & 59-chain cross-chain bridge quotes (Relay, Across, deBridge DLN, LI.FI, Mayan Swift).
+  - **6× Live JSON Feed 1.1 Syndication (`getLiveDefiFeed`)** — unified JSON Feed 1.1 reader for `sharp`, `funding`, `arb`, `yield`, `swap`, and `route`.
 
 ---
 
@@ -37,6 +38,8 @@ import {
   polymarketPerpsFunding,
   perpFundingArb,
   polymarketKalshiArb,
+  getLiveDefiFeed,
+  getSolanaVerifiedTokens,
   solanaSafeSwapPlan,
   agentRouteBridgeQuote,
 } from "@moni73/defi-agent-tools";
@@ -46,6 +49,8 @@ const perps = await polymarketPerpsFunding({ category: "pre_ipo", sort: "apr", l
 const openaiPerp = await polymarketPerpsFunding({ symbol: "OPENAI-USD" });
 const fundingArbs = await perpFundingArb({ dexOnly: true, limit: 5 });
 const polyKalshi = await polymarketKalshiArb({ limit: 5 });
+const sharpFeed = await getLiveDefiFeed({ source: "sharp", limit: 5 });
+const jupToken = await getSolanaVerifiedTokens({ symbol: "JUP" });
 const plan = await solanaSafeSwapPlan({
   inputMint: "SOL",
   outputMint: "USDC",
@@ -139,7 +144,7 @@ const tools = createLangChainTools(tool, {
 
 ---
 
-## Tool Catalog (13 Functions)
+## Tool Catalog (15 Functions)
 
 | Function | Backing Rail | Purpose |
 |---|---|---|
@@ -156,6 +161,8 @@ const tools = createLangChainTools(tool, {
 | `solanaSafeSwapPlan` | moni-swap (`swap.monis.dpdns.org`) | Atomic Rug-Shield check + Jupiter Ultra V2 swap plan |
 | `agentRouteQuote` | AgentRoute (`route.monis.dpdns.org`) | Single-chain EVM/Solana DEX quote (KyberSwap, ParaSwap, 0x, Jupiter) |
 | `agentRouteBridgeQuote` | AgentRoute (`route.monis.dpdns.org`) | 59-chain cross-chain bridge quote (Relay, Across, deBridge, LI.FI, Mayan) |
+| `getLiveDefiFeed` (`get_live_defi_feed`) | 6× JSON Feed 1.1 (`{sharp,funding,arb,yield,swap,route}.monis.dpdns.org/feed.json`) | Live JSON Feed 1.1 syndication across all 6 Moni DeFi flagships (`source`, `limit` 1–50) |
+| `getSolanaVerifiedTokens` (`get_solana_verified_tokens`) | moni-swap (`swap.monis.dpdns.org/feed.json`) | Curated verified Solana SPL tokens with mint address, Rug-Shield safety verdict, and direct `/token/<mint>` execution URL |
 
 `dispatchTool(name, args)` accepts both camelCase (`polymarketWhales`) and snake_case (`polymarket_whales`) tool names, plus JSON strings or plain objects.
 
@@ -185,7 +192,7 @@ All data scans, whale feeds, UMA dispute lookups, Rug-Shield checks, swap/bridge
   - [polymarket-clob-v2-starter](https://adityawirawan002.github.io/polymarket-clob-v2-starter/)
   - [solana-token-rug-monitor](https://github.com/adityawirawan002/solana-token-rug-monitor)
 - **Hugging Face Spaces (7) & Open Dataset**:
-  - [Whale Radar](https://huggingface.co/spaces/Moni73/polymarket-whale-radar) &middot; [Solana Rug-Shield](https://huggingface.co/spaces/Moni73/solana-rug-shield-swap) &middot; [59-Chain AgentRoute](https://huggingface.co/spaces/Moni73/agentroute-crosschain-swap) &middot; [Poly-Kalshi Arb](https://huggingface.co/spaces/Moni73/polymarket-kalshi-arb-scanner) &middot; [Funding & Yield](https://huggingface.co/spaces/Moni73/defi-funding-yield-radar) &middot; [CLOB V2 Playground](https://huggingface.co/spaces/Moni73/polymarket-clob-v2-playground) &middot; [13-Tool AI Playground](https://huggingface.co/spaces/Moni73/defi-agent-tools-playground)
+  - [Whale Radar](https://huggingface.co/spaces/Moni73/polymarket-whale-radar) &middot; [Solana Rug-Shield](https://huggingface.co/spaces/Moni73/solana-rug-shield-swap) &middot; [59-Chain AgentRoute](https://huggingface.co/spaces/Moni73/agentroute-crosschain-swap) &middot; [Poly-Kalshi Arb](https://huggingface.co/spaces/Moni73/polymarket-kalshi-arb-scanner) &middot; [Funding & Yield](https://huggingface.co/spaces/Moni73/defi-funding-yield-radar) &middot; [CLOB V2 Playground](https://huggingface.co/spaces/Moni73/polymarket-clob-v2-playground) &middot; [15-Tool AI Playground](https://huggingface.co/spaces/Moni73/defi-agent-tools-playground)
   - Open Dataset: [Moni73/polymarket-whale-uma-perps-snapshot](https://huggingface.co/datasets/Moni73/polymarket-whale-uma-perps-snapshot)
 - **Official MCP Registry Servers**:
   - `io.github.adityawirawan002/sharp-polymarket` (`npx @moni73/sharp-poly-cli`) — `https://sharp.monis.dpdns.org/mcp`

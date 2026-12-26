@@ -8,6 +8,7 @@ import * as pkg from "../src/index.mjs";
 import {
   ANTHROPIC_TOOLS,
   DEFAULT_ARB_API_URL,
+  DEFAULT_FEED_URLS,
   DEFAULT_FUNDING_API_URL,
   DEFAULT_ROUTE_MCP_URL,
   DEFAULT_SHARP_MCP_URL,
@@ -25,6 +26,10 @@ import {
   createLangChainTools,
   createVercelAiTools,
   dispatchTool,
+  getLiveDefiFeed,
+  getSolanaVerifiedTokens,
+  get_live_defi_feed,
+  get_solana_verified_tokens,
   perpFundingArb,
   polymarketBuildClobV2Order,
   polymarketKalshiArb,
@@ -55,6 +60,8 @@ const EXPECTED_TOOLS = [
   "polymarketPerpsFunding",
   "perpFundingArb",
   "polymarketKalshiArb",
+  "getLiveDefiFeed",
+  "getSolanaVerifiedTokens",
 ];
 
 function makeMockFetch(responder) {
@@ -74,17 +81,20 @@ function makeMockFetch(responder) {
   return { fetchImpl, calls };
 }
 
-test("offline: exports exact 13 tools and valid OpenAI/Anthropic schemas", () => {
-  assert.equal(PACKAGE_VERSION, "1.2.0");
+test("offline: exports exact 15 tools and valid OpenAI/Anthropic schemas", () => {
+  assert.equal(PACKAGE_VERSION, "1.3.0");
   assert.equal(DEFAULT_SHARP_PERPS_API_URL, "https://sharp.monis.dpdns.org/api/perps");
-  assert.equal(TOOL_SPECS.length, 13);
+  assert.equal(Object.keys(DEFAULT_FEED_URLS).length, 6);
+  assert.equal(get_live_defi_feed, getLiveDefiFeed);
+  assert.equal(get_solana_verified_tokens, getSolanaVerifiedTokens);
+  assert.equal(TOOL_SPECS.length, 15);
   assert.deepEqual(
     TOOL_SPECS.map((s) => s.name),
     EXPECTED_TOOLS
   );
   assert.deepEqual(Object.keys(TOOL_FUNCTIONS), EXPECTED_TOOLS);
 
-  assert.equal(OPENAI_TOOLS.length, 13);
+  assert.equal(OPENAI_TOOLS.length, 15);
   for (const t of OPENAI_TOOLS) {
     assert.equal(t.type, "function");
     assert.ok(EXPECTED_TOOLS.includes(t.function.name));
@@ -93,7 +103,7 @@ test("offline: exports exact 13 tools and valid OpenAI/Anthropic schemas", () =>
     assert.equal(t.function.parameters.additionalProperties, false);
   }
 
-  assert.equal(ANTHROPIC_TOOLS.length, 13);
+  assert.equal(ANTHROPIC_TOOLS.length, 15);
   for (const t of ANTHROPIC_TOOLS) {
     assert.ok(EXPECTED_TOOLS.includes(t.name));
     assert.equal(typeof t.description, "string");
@@ -116,6 +126,27 @@ test("offline: exports exact 13 tools and valid OpenAI/Anthropic schemas", () =>
     assert.ok(schema.properties.category.enum.includes("pre_ipo"));
     assert.equal(schema.properties.limit.type, "integer");
   }
+
+  // Verify getLiveDefiFeed & getSolanaVerifiedTokens schemas across OpenAI, Anthropic, Vercel AI SDK, and LangChain
+  const openaiFeed = OPENAI_TOOLS.find((t) => t.function.name === "getLiveDefiFeed");
+  const anthropicFeed = ANTHROPIC_TOOLS.find((t) => t.name === "getLiveDefiFeed");
+  const vercelFeed = createVercelAiTools({ tools: ["get_live_defi_feed"] }).getLiveDefiFeed;
+  const lcFeed = createLangChainTools((fn, cfg) => ({ fn, ...cfg }), { tools: ["get_live_defi_feed"] })[0];
+  for (const schema of [
+    openaiFeed.function.parameters,
+    anthropicFeed.input_schema,
+    vercelFeed.parameters,
+    vercelFeed.inputSchema,
+    lcFeed.schema,
+  ]) {
+    assert.deepEqual(schema.properties.source.enum, ["sharp", "funding", "arb", "yield", "swap", "route"]);
+    assert.equal(schema.properties.limit.maximum, 50);
+  }
+
+  const openaiTokens = OPENAI_TOOLS.find((t) => t.function.name === "getSolanaVerifiedTokens");
+  const anthropicTokens = ANTHROPIC_TOOLS.find((t) => t.name === "getSolanaVerifiedTokens");
+  assert.equal(openaiTokens.function.parameters.properties.symbol.type, "string");
+  assert.equal(anthropicTokens.input_schema.properties.limit.maximum, 50);
 });
 
 test("offline: all 10 functions route to correct MCP endpoints & tool names", async () => {
@@ -325,11 +356,16 @@ test("offline: createVercelAiTools and createLangChainTools adapt schemas and ex
   assert.deepEqual(out, { ok: true, mcpTool: "solana_rug_check" });
 
   const defaultVercel = createVercelAiTools();
-  assert.equal(Object.keys(defaultVercel).length, 13);
+  assert.equal(Object.keys(defaultVercel).length, 15);
   assert.equal(defaultVercel.agentRouteQuote.parameters.type, "object");
   assert.equal(defaultVercel.polymarketPerpsFunding.parameters.type, "object");
   assert.equal(defaultVercel.perpFundingArb.parameters.type, "object");
   assert.equal(defaultVercel.polymarketKalshiArb.parameters.type, "object");
+  assert.equal(defaultVercel.getLiveDefiFeed.parameters.type, "object");
+  assert.equal(defaultVercel.getSolanaVerifiedTokens.parameters.type, "object");
+
+  const allLcTools = createLangChainTools((fn, cfg) => ({ fn, ...cfg }));
+  assert.equal(allLcTools.length, 15);
 
   const lcTools = createLangChainTools((fn, cfg) => ({ fn, ...cfg }), {
     tools: ["agentRouteBridgeQuote"],
@@ -345,6 +381,116 @@ test("offline: createVercelAiTools and createLangChainTools adapt schemas and ex
     amount: "0.01",
   });
   assert.equal(JSON.parse(lcJson).mcpTool, "get_cross_chain_bridge_quote");
+});
+
+test("offline: getLiveDefiFeed and getSolanaVerifiedTokens parse JSON Feed 1.1 & filter accurately", async () => {
+  const mockSwapFeed = {
+    version: "https://jsonfeed.org/version/1.1",
+    title: "moni swap — Curated Verified Solana SPL Tokens",
+    home_page_url: "https://swap.monis.dpdns.org/",
+    feed_url: "https://swap.monis.dpdns.org/feed.json",
+    items: [
+      {
+        id: "https://swap.monis.dpdns.org/token/So11111111111111111111111111111111111111112",
+        url: "https://swap.monis.dpdns.org/token/So11111111111111111111111111111111111111112",
+        title: "SOL (Solana) — Solana Pre-Swap Rug-Shield & Jupiter Ultra V2",
+        content_text: "SOL verified shield",
+        date_published: "2026-12-26T00:00:00.000Z",
+        tags: ["solana", "rug-shield", "sol", "blue-chip"],
+        _moni: {
+          symbol: "SOL",
+          name: "Solana",
+          mint: "So11111111111111111111111111111111111111112",
+          decimals: 9,
+          blueChip: true,
+          nonCustodial: true,
+          feeBps: 50,
+        },
+      },
+      {
+        id: "https://swap.monis.dpdns.org/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        url: "https://swap.monis.dpdns.org/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        title: "JUP (Jupiter) — Solana Pre-Swap Rug-Shield & Jupiter Ultra V2",
+        content_text: "JUP verified shield",
+        date_published: "2026-12-26T00:00:00.000Z",
+        tags: ["solana", "rug-shield", "jup"],
+        _moni: {
+          symbol: "JUP",
+          name: "Jupiter",
+          mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+          decimals: 6,
+          blueChip: false,
+          nonCustodial: true,
+          feeBps: 50,
+        },
+      },
+    ],
+  };
+
+  const { fetchImpl, calls } = makeMockFetch(({ url }) => {
+    if (url === DEFAULT_FEED_URLS.swap) {
+      return { json: mockSwapFeed };
+    }
+    return {
+      json: {
+        version: "https://jsonfeed.org/version/1.1",
+        title: "Sharp Live Feed",
+        home_page_url: "https://sharp.monis.dpdns.org/",
+        feed_url: url,
+        items: [
+          {
+            id: "sharp:1",
+            title: "Whale BUY",
+            url: "https://sharp.monis.dpdns.org/whale/0x1",
+            summary: "Fallback summary text",
+            date_published: "2026-12-26T00:00:00.000Z",
+            tags: ["polymarket", "whales"],
+          },
+          {
+            id: "sharp:2",
+            title: "Whale SELL",
+            url: "https://sharp.monis.dpdns.org/whale/0x2",
+            content_text: "Explicit content text",
+            date_published: "2026-12-26T00:01:00.000Z",
+            tags: ["polymarket"],
+          },
+        ],
+      },
+    };
+  });
+
+  const sharp = await getLiveDefiFeed({ source: "sharp", limit: 1 }, { fetchImpl });
+  assert.equal(sharp.ok, true);
+  assert.equal(sharp.title, "Sharp Live Feed");
+  assert.equal(sharp.home_page_url, "https://sharp.monis.dpdns.org/");
+  assert.equal(sharp.feed_url, DEFAULT_FEED_URLS.sharp);
+  assert.equal(sharp.item_count, 1);
+  assert.equal(sharp.items.length, 1);
+  assert.equal(sharp.items[0].content_text, "Fallback summary text");
+  assert.deepEqual(sharp.items[0].tags, ["polymarket", "whales"]);
+
+  const swapDispatched = await dispatchTool("get_live_defi_feed", '{"source":"swap","limit":2}', { fetchImpl });
+  assert.equal(swapDispatched.item_count, 2);
+  assert.equal(swapDispatched.feed_url, DEFAULT_FEED_URLS.swap);
+
+  const jupOnly = await getSolanaVerifiedTokens({ symbol: "jup" }, { fetchImpl });
+  assert.equal(jupOnly.ok, true);
+  assert.equal(jupOnly.token_count, 1);
+  assert.equal(jupOnly.tokens[0].symbol, "JUP");
+  assert.equal(jupOnly.tokens[0].mint, "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN");
+  assert.equal(jupOnly.tokens[0].safety_verdict, "VERIFIED_LIVE_SHIELD");
+  assert.equal(
+    jupOnly.tokens[0].execution_url,
+    "https://swap.monis.dpdns.org/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+  );
+
+  const solDispatched = await dispatchTool("get_solana_verified_tokens", { symbol: "SOL", limit: 5 }, { fetchImpl });
+  assert.equal(solDispatched.token_count, 1);
+  assert.equal(solDispatched.tokens[0].safety_verdict, "BLUE_CHIP_VERIFIED");
+  assert.equal(calls.length, 4);
+
+  await assert.rejects(() => getLiveDefiFeed({ source: "invalid_feed" }, { fetchImpl }), TypeError);
+  await assert.rejects(() => getLiveDefiFeed({ source: "sharp", limit: 0 }, { fetchImpl }), TypeError);
 });
 
 test("offline: src/index.d.ts syntax sanity and complete runtime export coverage", () => {
@@ -472,4 +618,41 @@ test("live: Polymarket Perps Funding, 8-Venue Perp Arb & Poly vs Kalshi CrossArb
   assert.equal(spreads.ok, true);
   assert.equal(spreads.service, "crossarb");
   assert.ok(Array.isArray(spreads.opportunities) && spreads.opportunities.length > 0);
+});
+
+test("live: getLiveDefiFeed (sharp & swap) and getSolanaVerifiedTokens smoke tests", { skip: SKIP_LIVE }, async () => {
+  const sharpFeed = await getLiveDefiFeed({ source: "sharp", limit: 5 });
+  assert.equal(sharpFeed.ok, true);
+  assert.equal(sharpFeed.feed_url, DEFAULT_FEED_URLS.sharp);
+  assert.ok(sharpFeed.title.length > 0);
+  assert.ok(sharpFeed.home_page_url.startsWith("https://sharp.monis.dpdns.org"));
+  assert.ok(sharpFeed.item_count > 0 && sharpFeed.item_count <= 5);
+  assert.equal(sharpFeed.items.length, sharpFeed.item_count);
+  assert.ok(sharpFeed.items[0].id && sharpFeed.items[0].title && sharpFeed.items[0].url);
+  assert.ok(Array.isArray(sharpFeed.items[0].tags));
+
+  const swapFeed = await dispatchTool("get_live_defi_feed", { source: "swap", limit: 4 });
+  assert.equal(swapFeed.ok, true);
+  assert.equal(swapFeed.feed_url, DEFAULT_FEED_URLS.swap);
+  assert.equal(swapFeed.item_count, 4);
+
+  const allTokens = await getSolanaVerifiedTokens({ limit: 10 });
+  assert.equal(allTokens.ok, true);
+  assert.ok(allTokens.total_verified >= 40);
+  assert.equal(allTokens.token_count, 10);
+  assert.ok(allTokens.tokens[0].mint.length >= 32);
+  assert.ok(["BLUE_CHIP_VERIFIED", "VERIFIED_LIVE_SHIELD"].includes(allTokens.tokens[0].safety_verdict));
+  assert.equal(
+    allTokens.tokens[0].execution_url,
+    `https://swap.monis.dpdns.org/token/${allTokens.tokens[0].mint}`
+  );
+
+  const jup = await dispatchTool("get_solana_verified_tokens", { symbol: "JUP" });
+  assert.equal(jup.ok, true);
+  assert.equal(jup.token_count, 1);
+  assert.equal(jup.tokens[0].symbol, "JUP");
+  assert.equal(
+    jup.tokens[0].execution_url,
+    "https://swap.monis.dpdns.org/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+  );
 });

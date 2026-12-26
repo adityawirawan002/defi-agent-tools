@@ -4,28 +4,28 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>DeFi AI-Agent Tool Playground — @moni73/defi-agent-tools</title>
-  <meta name="description" content="Interactive zero-dependency playground for 13 live non-custodial DeFi & prediction market AI-agent tools across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
+  <meta name="description" content="Interactive zero-dependency playground for 15 live non-custodial DeFi & prediction market AI-agent tools + 6x live JSON Feed 1.1 tester across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, LoopGuard Yield, Solana Verified Tokens & Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1526'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
   <link rel="canonical" href="https://adityawirawan002.github.io/defi-agent-tools/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Moni DeFi Suite" />
   <meta property="og:url" content="https://adityawirawan002.github.io/defi-agent-tools/" />
   <meta property="og:title" content="DeFi AI-Agent Tool Playground — @moni73/defi-agent-tools" />
-  <meta property="og:description" content="Interactive zero-dependency playground for 13 live non-custodial DeFi &amp; prediction market AI-agent tools across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
+  <meta property="og:description" content="Interactive zero-dependency playground for 15 live non-custodial DeFi &amp; prediction market AI-agent tools + 6x live JSON Feed 1.1 tester across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, LoopGuard Yield, Solana Verified Tokens &amp; Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
   <meta property="og:image" content="https://monis.dpdns.org/og/default.svg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Moni DeFi AI-Agent Tool Playground across 13 live non-custodial tools" />
+  <meta property="og:image:alt" content="Moni DeFi AI-Agent Tool Playground across 15 live non-custodial tools and 6 JSON Feed 1.1 endpoints" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="DeFi AI-Agent Tool Playground — @moni73/defi-agent-tools" />
-  <meta name="twitter:description" content="Interactive zero-dependency playground for 13 live non-custodial DeFi &amp; prediction market AI-agent tools across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
+  <meta name="twitter:description" content="Interactive zero-dependency playground for 15 live non-custodial DeFi &amp; prediction market AI-agent tools + 6x live JSON Feed 1.1 tester across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, LoopGuard Yield, Solana Verified Tokens &amp; Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute." />
   <meta name="twitter:image" content="https://monis.dpdns.org/og/default.svg" />
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
   "name": "DeFi AI-Agent Tool Playground — @moni73/defi-agent-tools",
-  "description": "Interactive zero-dependency playground for 13 live non-custodial DeFi & prediction market AI-agent tools across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, Solana Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute.",
+  "description": "Interactive zero-dependency playground for 15 live non-custodial DeFi & prediction market AI-agent tools and 6 live JSON Feed 1.1 endpoints across Polymarket CLOB V2, Polymarket Perps (89 markets), 8-venue perp funding arb, Polymarket vs Kalshi CrossArb, LoopGuard Yield, Solana Verified Tokens & Rug-Shield + Jupiter Ultra V2, and 59-Chain AgentRoute.",
   "url": "https://adityawirawan002.github.io/defi-agent-tools/",
   "image": "https://monis.dpdns.org/og/default.svg",
   "applicationCategory": "FinanceApplication",
@@ -134,6 +134,24 @@
       cursor: pointer; transition: border-color .15s, background .15s;
     }
     .preset-chip:hover { border-color: var(--accent); background: rgba(0, 211, 149, 0.12); color: var(--text); }
+    .feed-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin-bottom: 16px; padding: 11px 14px;
+      background: rgba(14, 21, 38, 0.92); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .feed-bar-label {
+      font-family: var(--mono); font-size: 0.76rem; font-weight: 700; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.04em; margin-right: 4px;
+    }
+    .feed-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-family: var(--mono); font-size: 0.76rem; font-weight: 600; cursor: pointer;
+      transition: border-color .15s, background .15s, color .15s;
+    }
+    .feed-chip:hover, .feed-chip.active {
+      border-color: var(--accent); background: rgba(0, 211, 149, 0.14); color: var(--accent);
+    }
     .run-bar {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
     }
@@ -242,10 +260,11 @@
     <header>
       <div>
         <h1>DeFi AI-Agent Tool Playground</h1>
-        <p class="subtitle">Test all 13 keyless, non-custodial tools in <code>@moni73/defi-agent-tools@1.2.0</code> live against our 5 CORS-enabled Cloudflare Worker MCP &amp; REST APIs.</p>
+        <p class="subtitle">Test all 15 keyless, non-custodial tools in <code>@moni73/defi-agent-tools@1.3.0</code> live against our 6 CORS-enabled Cloudflare Worker MCP, REST &amp; JSON Feed 1.1 APIs.</p>
       </div>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://sharp.monis.dpdns.org/?tab=copy&amp;src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9889; Sharp Polymarket</a>
+        <button class="btn" id="btn-live-feeds-quick" type="button">&#128225; Live Feeds (6&#215; JSON Feed 1.1)</button>
         <a class="btn" href="https://sharp.monis.dpdns.org/perps/OPENAI-USD?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128200; Polymarket Perps</a>
         <a class="btn" href="https://arb.monis.dpdns.org/polymarket-vs-kalshi-arbitrage?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#9878; Poly vs Kalshi Arb</a>
         <a class="btn" href="https://swap.monis.dpdns.org/?src=agent-tools-pages" target="_blank" rel="noopener noreferrer">&#128737; Solana Rug-Shield Swap</a>
@@ -254,9 +273,14 @@
       </div>
     </header>
 
+    <section class="feed-bar" aria-label="Live Feeds 6x JSON Feed 1.1 Quick Tester">
+      <span class="feed-bar-label">&#128225; Live Feeds (6&#215; JSON Feed 1.1):</span>
+      <div id="live-feed-chips" class="cta-row"></div>
+    </section>
+
     <div class="layout">
       <aside class="panel">
-        <div class="panel-head"><h2>13 Live Agent Tools</h2></div>
+        <div class="panel-head"><h2>15 Live Agent Tools</h2></div>
         <div id="tool-list"></div>
       </aside>
 
@@ -319,7 +343,7 @@
           <a href="https://huggingface.co/spaces/Moni73/polymarket-kalshi-arb-scanner" target="_blank" rel="noopener noreferrer">Poly-Kalshi Arb</a>
           <a href="https://huggingface.co/spaces/Moni73/defi-funding-yield-radar" target="_blank" rel="noopener noreferrer">Funding &amp; Yield</a>
           <a href="https://huggingface.co/spaces/Moni73/polymarket-clob-v2-playground" target="_blank" rel="noopener noreferrer">CLOB V2 Playground</a>
-          <a href="https://huggingface.co/spaces/Moni73/defi-agent-tools-playground" target="_blank" rel="noopener noreferrer">13-Tool AI Playground</a>
+          <a href="https://huggingface.co/spaces/Moni73/defi-agent-tools-playground" target="_blank" rel="noopener noreferrer">15-Tool AI Playground</a>
         </div>
         <div class="eco-row">
           <span class="eco-tag">HF Open Dataset</span>
@@ -337,7 +361,7 @@
         <a href="https://adityawirawan002.github.io/sharp-poly-cli/" target="_blank" rel="noopener noreferrer">Sharp Poly CLI</a>
         <a href="https://adityawirawan002.github.io/solana-rug-swap-mcp/" target="_blank" rel="noopener noreferrer">Solana Rug-Shield MCP</a>
         <a href="https://adityawirawan002.github.io/cross-chain-swap-widget/" target="_blank" rel="noopener noreferrer">59-Chain Swap Widget</a>
-        <a href="https://adityawirawan002.github.io/defi-agent-tools/" target="_blank" rel="noopener noreferrer" aria-current="page">13-Tool DeFi Playground</a>
+        <a href="https://adityawirawan002.github.io/defi-agent-tools/" target="_blank" rel="noopener noreferrer" aria-current="page">15-Tool DeFi Playground</a>
         <a href="https://adityawirawan002.github.io/polymarket-copy-trading-bot/" target="_blank" rel="noopener noreferrer">Whale Copy Simulator</a>
         <a href="https://adityawirawan002.github.io/polymarket-clob-v2-starter/" target="_blank" rel="noopener noreferrer">CLOB V2 Starter</a>
     </div>
@@ -400,7 +424,24 @@
       ctaUrl: "https://route.monis.dpdns.org/?src=agent-tools-pages",
       ctaLabel: "Open 59-Chain AgentRoute",
       fee: "20-40 bps protocol-native integrator fee"
+    },
+    feeds: {
+      label: "Live Feeds (6x JSON Feed 1.1) & Verified Tokens",
+      transport: "feed",
+      endpoint: "https://sharp.monis.dpdns.org/feed.json",
+      ctaUrl: "https://monis.dpdns.org/",
+      ctaLabel: "Open Moni Live Feed Hub",
+      fee: "100% free live JSON Feed 1.1 syndication"
     }
+  };
+
+  const FEED_SOURCES = {
+    sharp: { label: "Sharp Whales/Perps", url: "https://sharp.monis.dpdns.org/feed.json" },
+    funding: { label: "FundingRadar (8-Venue)", url: "https://funding.monis.dpdns.org/feed.json" },
+    arb: { label: "CrossArb (Poly/Kalshi)", url: "https://arb.monis.dpdns.org/feed.json" },
+    yield: { label: "LoopGuard Yield", url: "https://yield.monis.dpdns.org/feed.json" },
+    swap: { label: "Solana Swap Tokens", url: "https://swap.monis.dpdns.org/feed.json" },
+    route: { label: "AgentRoute Corridors", url: "https://route.monis.dpdns.org/feed.json" }
   };
 
   const TOOLS = [
@@ -579,6 +620,47 @@
       fields: [
         { key: "limit", mcpKey: "limit", label: "Limit (1-100)", type: "number", value: 5 }
       ]
+    },
+    {
+      name: "getLiveDefiFeed",
+      pyName: "get_live_defi_feed",
+      mcpTool: "get_live_defi_feed",
+      restPath: "/feed.json",
+      rail: "feeds",
+      description: "Fetch live JSON Feed 1.1 syndication from any of our 6 flagship DeFi feeds (sharp, funding, arb, yield, swap, route).",
+      fields: [
+        {
+          key: "source",
+          mcpKey: "source",
+          label: "Feed Source (6x JSON Feed 1.1)",
+          type: "select",
+          options: ["sharp", "funding", "arb", "yield", "swap", "route"],
+          value: "sharp",
+          presets: ["sharp", "funding", "arb", "yield", "swap", "route"]
+        },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-50)", type: "number", value: 10 }
+      ]
+    },
+    {
+      name: "getSolanaVerifiedTokens",
+      pyName: "get_solana_verified_tokens",
+      mcpTool: "get_solana_verified_tokens",
+      restBase: "https://swap.monis.dpdns.org",
+      restPath: "/feed.json",
+      rail: "feeds",
+      description: "Fetch curated verified Solana SPL tokens from swap.monis.dpdns.org/feed.json with mint address, safety verdict, and direct Rug-Shield execution URL.",
+      fields: [
+        {
+          key: "symbol",
+          mcpKey: "symbol",
+          label: "Symbol Filter (optional)",
+          type: "text",
+          value: "",
+          placeholder: "e.g. SOL, USDC, JUP, BONK",
+          presets: ["SOL", "USDC", "JUP", "BONK", ""]
+        },
+        { key: "limit", mcpKey: "limit", label: "Limit (1-50)", type: "number", value: 10 }
+      ]
     }
   ];
 
@@ -641,6 +723,13 @@
 
   function buildRestUrl(tool, args) {
     const rail = RAILS[tool.rail];
+    if (tool.name === "getLiveDefiFeed") {
+      const src = args.source && FEED_SOURCES[args.source] ? args.source : "sharp";
+      return FEED_SOURCES[src].url;
+    }
+    if (tool.name === "getSolanaVerifiedTokens") {
+      return FEED_SOURCES.swap.url;
+    }
     const qs = new URLSearchParams();
     Object.entries(args).forEach(function (pair) {
       if (pair[1] !== undefined && pair[1] !== null && String(pair[1]) !== "") {
@@ -650,6 +739,75 @@
     const q = qs.toString();
     const base = tool.restBase || rail.endpoint;
     return base + tool.restPath + (q ? "?" + q : "");
+  }
+
+  function transformFeedResponse(tool, raw, args, targetUrl) {
+    const rawItems = Array.isArray(raw && raw.items) ? raw.items : [];
+    const limit = Math.max(1, Math.min(50, Number(args.limit) || (tool.name === "getLiveDefiFeed" ? 10 : 20)));
+    if (tool.name === "getLiveDefiFeed") {
+      const src = args.source && FEED_SOURCES[args.source] ? args.source : "sharp";
+      const items = rawItems.slice(0, limit).map(function (item) {
+        return {
+          id: String((item && (item.id || item.url)) || ""),
+          title: String((item && item.title) || ""),
+          url: String((item && (item.url || item.external_url)) || ""),
+          content_text: String((item && (item.content_text || item.summary)) || ""),
+          date_published: (item && item.date_published) || null,
+          tags: Array.isArray(item && item.tags) ? item.tags.map(String) : []
+        };
+      });
+      return {
+        ok: true,
+        source: src,
+        title: String((raw && raw.title) || ""),
+        home_page_url: String((raw && raw.home_page_url) || ""),
+        feed_url: String((raw && raw.feed_url) || targetUrl),
+        total_items: rawItems.length,
+        item_count: items.length,
+        items: items
+      };
+    }
+    const allTokens = rawItems.map(function (item) {
+      const meta = item && typeof item._moni === "object" && item._moni !== null ? item._moni : {};
+      const itemUrl = String((item && (item.url || item.id)) || "");
+      const urlMatch = itemUrl.match(/\/token\/([^/?#]+)/);
+      const mint = String(meta.mint || (urlMatch ? urlMatch[1] : ""));
+      const tags = Array.isArray(item && item.tags) ? item.tags.map(String) : [];
+      const blueChip = Boolean(meta.blueChip || tags.indexOf("blue-chip") !== -1);
+      return {
+        symbol: String(meta.symbol || ""),
+        name: String(meta.name || ""),
+        mint: mint,
+        decimals: typeof meta.decimals === "number" ? meta.decimals : null,
+        blue_chip: blueChip,
+        safety_verdict: blueChip ? "BLUE_CHIP_VERIFIED" : "VERIFIED_LIVE_SHIELD",
+        execution_url: mint ? "https://swap.monis.dpdns.org/token/" + mint : itemUrl,
+        fee_bps: typeof meta.feeBps === "number" ? meta.feeBps : 50
+      };
+    });
+    let filtered = allTokens;
+    if (args.symbol && String(args.symbol).trim()) {
+      const q = String(args.symbol).trim().toLowerCase();
+      const exact = allTokens.filter(function (t) {
+        return t.symbol.toLowerCase() === q || t.mint.toLowerCase() === q;
+      });
+      filtered = exact.length ? exact : allTokens.filter(function (t) {
+        return t.symbol.toLowerCase().indexOf(q) !== -1 ||
+          t.name.toLowerCase().indexOf(q) !== -1 ||
+          t.mint.toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    const tokens = filtered.slice(0, limit);
+    return {
+      ok: true,
+      source: "swap",
+      feed_url: String((raw && raw.feed_url) || targetUrl),
+      symbol_filter: args.symbol ? String(args.symbol).trim() : null,
+      total_verified: allTokens.length,
+      matched_count: filtered.length,
+      token_count: tokens.length,
+      tokens: tokens
+    };
   }
 
   function updateCodeSnippet() {
@@ -672,9 +830,17 @@
         'from defi_agent_tools import ' + tool.pyName + '\n\n' +
         'result = ' + tool.pyName + '(' + (pyBody ? '\n' + pyBody + '\n' : '') + ')\n' +
         'print(result)';
-    } else if (rail.transport === "rest") {
+    } else if (rail.transport === "rest" || rail.transport === "feed") {
       code = JSON.stringify({
-        liveRestGet: buildRestUrl(tool, mcpArgs),
+        liveGetUrl: buildRestUrl(tool, mcpArgs),
+        jsonFeed11Urls: {
+          sharp: FEED_SOURCES.sharp.url,
+          funding: FEED_SOURCES.funding.url,
+          arb: FEED_SOURCES.arb.url,
+          yield: FEED_SOURCES.yield.url,
+          swap: FEED_SOURCES.swap.url,
+          route: FEED_SOURCES.route.url
+        },
         mcpServers: {
           "funding-radar": { url: "https://funding.monis.dpdns.org/mcp" },
           "crossarb": { url: "https://arb.monis.dpdns.org/mcp" },
@@ -682,10 +848,7 @@
           "solana-rug-swap": { url: "https://swap.monis.dpdns.org/mcp" },
           "agentroute-59chain": { url: "https://route.monis.dpdns.org/mcp" }
         },
-        mcpToolEquivalent: {
-          endpoint: rail.mcpEndpoint,
-          tool: tool.mcpTool
-        }
+        sdkToolName: tool.name
       }, null, 2);
     } else {
       code = JSON.stringify({
@@ -721,7 +884,12 @@
       ? tool.restBase.replace(/^https?:\/\//, "") + tool.restPath
       : tool.restPath;
     document.getElementById("tool-rail-pill").textContent =
-      rail.label + (rail.transport === "rest" ? " · REST: " + restLabel : " · MCP: " + tool.mcpTool);
+      rail.label +
+      (rail.transport === "feed"
+        ? " · JSON Feed 1.1: " + buildRestUrl(tool, state.values).replace(/^https?:\/\//, "")
+        : rail.transport === "rest"
+          ? " · REST: " + restLabel
+          : " · MCP: " + tool.mcpTool);
 
     const form = document.getElementById("param-form");
     clear(form);
@@ -785,7 +953,7 @@
   function renderToolList() {
     const list = document.getElementById("tool-list");
     clear(list);
-    const groups = ["polymarket", "funding", "crossarb", "solana", "agentroute"];
+    const groups = ["polymarket", "funding", "crossarb", "solana", "agentroute", "feeds"];
 
     for (let g = 0; g < groups.length; g++) {
       const railKey = groups[g];
@@ -839,7 +1007,8 @@
 
     runBtn.disabled = true;
     runBtn.textContent = "Running...";
-    const isRest = rail.transport === "rest";
+    const isFeed = rail.transport === "feed";
+    const isRest = rail.transport === "rest" || isFeed;
     const targetUrl = isRest ? buildRestUrl(tool, args) : rail.endpoint;
     metaEl.textContent = (isRest ? "GET " + targetUrl : "POST " + rail.endpoint + " (" + tool.mcpTool + ")") + "...";
     outEl.textContent = "Waiting for live Cloudflare Worker response...";
@@ -849,7 +1018,7 @@
       const resp = isRest
         ? await fetch(targetUrl, {
             method: "GET",
-            headers: { Accept: "application/json" }
+            headers: { Accept: "application/json, application/feed+json" }
           })
         : await fetch(rail.endpoint, {
             method: "POST",
@@ -875,11 +1044,19 @@
       } catch (_e) {
         parsed = { rawText: raw };
       }
-      const clean = isRest ? parsed : unwrapMcpPayload(parsed);
+      const clean = isFeed
+        ? transformFeedResponse(tool, parsed, args, targetUrl)
+        : isRest
+          ? parsed
+          : unwrapMcpPayload(parsed);
       state.lastOutput = JSON.stringify(clean, null, 2);
       outEl.textContent = state.lastOutput;
       metaEl.textContent = "HTTP " + resp.status + " · " + elapsedMs + " ms · " + targetUrl;
       metaEl.className = "small mono " + (resp.ok ? "green" : "red");
+      if (isFeed) {
+        document.getElementById("tool-rail-pill").textContent =
+          rail.label + " · JSON Feed 1.1: " + targetUrl.replace(/^https?:\/\//, "");
+      }
     } catch (err) {
       const elapsedMs = Math.round(performance.now() - started);
       metaEl.textContent = "Error after " + elapsedMs + " ms: " + (err && err.message ? err.message : String(err));
@@ -888,6 +1065,49 @@
     } finally {
       runBtn.disabled = false;
       runBtn.textContent = "\u25b6 Run Live Tool";
+    }
+  }
+
+  function selectAndRunLiveFeed(sourceKey) {
+    const feedTool = TOOLS.find(function (t) { return t.name === "getLiveDefiFeed"; });
+    if (!feedTool) return;
+    state.selectedTool = feedTool;
+    document.querySelectorAll(".tool-btn").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.tool === feedTool.name);
+    });
+    renderForm();
+    const src = sourceKey && FEED_SOURCES[sourceKey] ? sourceKey : "sharp";
+    state.values.source = src;
+    const selectEl = document.querySelector("#param-form select");
+    if (selectEl) selectEl.value = src;
+    document.querySelectorAll(".feed-chip").forEach(function (c) {
+      c.classList.toggle("active", c.dataset.feedSource === src);
+    });
+    updateCodeSnippet();
+    runLiveTool();
+  }
+
+  function renderLiveFeedChips() {
+    const container = document.getElementById("live-feed-chips");
+    if (!container) return;
+    clear(container);
+    const keys = Object.keys(FEED_SOURCES);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      const info = FEED_SOURCES[key];
+      const chip = el("button", "feed-chip", key + " · " + info.label);
+      chip.type = "button";
+      chip.dataset.feedSource = key;
+      chip.addEventListener("click", function () {
+        selectAndRunLiveFeed(key);
+      });
+      container.appendChild(chip);
+    }
+    const quickBtn = document.getElementById("btn-live-feeds-quick");
+    if (quickBtn) {
+      quickBtn.addEventListener("click", function () {
+        selectAndRunLiveFeed("sharp");
+      });
     }
   }
 
@@ -912,6 +1132,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     renderToolList();
+    renderLiveFeedChips();
     renderForm();
     wireTabs();
     runLiveTool();

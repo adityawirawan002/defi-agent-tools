@@ -12,11 +12,12 @@
  * - Polymarket vs Kalshi CrossArb: https://arb.monis.dpdns.org
  * - Solana Rug-Shield + Jupiter Ultra V2: https://swap.monis.dpdns.org/mcp
  * - 59-Chain AgentRoute Swap & Bridge: https://route.monis.dpdns.org/mcp
+ * - 6x Live JSON Feed 1.1 Syndication: https://{sharp,funding,arb,yield,swap,route}.monis.dpdns.org/feed.json
  *
  * Private keys are never accepted, transmitted, or stored by this package.
  */
 
-export const PACKAGE_VERSION = "1.2.0";
+export const PACKAGE_VERSION = "1.3.0";
 
 export const DEFAULT_SHARP_MCP_URL =
   (typeof process !== "undefined" && process.env?.SHARP_MCP_URL) ||
@@ -41,6 +42,15 @@ export const DEFAULT_FUNDING_API_URL =
 export const DEFAULT_ARB_API_URL =
   (typeof process !== "undefined" && process.env?.ARB_API_URL) ||
   "https://arb.monis.dpdns.org";
+
+export const DEFAULT_FEED_URLS = Object.freeze({
+  sharp: "https://sharp.monis.dpdns.org/feed.json",
+  funding: "https://funding.monis.dpdns.org/feed.json",
+  arb: "https://arb.monis.dpdns.org/feed.json",
+  yield: "https://yield.monis.dpdns.org/feed.json",
+  swap: "https://swap.monis.dpdns.org/feed.json",
+  route: "https://route.monis.dpdns.org/feed.json",
+});
 
 export const POLYMARKET_BUILDER_CODE =
   "0xa5fb30003b1d2a747f6bfe19a75976b0ef9641641d351e20ee205c81adad1a88";
@@ -270,7 +280,7 @@ export async function callJsonApi(url, query = {}, options = {}) {
     response = await fetchFn(targetUrl, {
       method: "GET",
       headers: {
-        Accept: "application/json",
+        Accept: "application/json, application/feed+json",
         "User-Agent": USER_AGENT,
       },
       signal,
@@ -579,6 +589,165 @@ export async function polymarketKalshiArb(params = {}, options = {}) {
   );
   return callJsonApi(url, { limit }, options);
 }
+
+// ---------------------------------------------------------------------------
+// 5. Live JSON Feed 1.1 Syndication (6 Flagships) & Solana Verified Tokens
+// ---------------------------------------------------------------------------
+
+const VALID_FEED_SOURCES = Object.freeze(Object.keys(DEFAULT_FEED_URLS));
+
+/**
+ * Clamp an optional numeric limit into `[1, max]` with a safe default.
+ * @param {unknown} raw
+ * @param {number} defaultVal
+ * @param {number} maxVal
+ * @returns {number}
+ */
+function clampLimit(raw, defaultVal, maxVal) {
+  if (raw === undefined || raw === null || raw === "") {
+    return defaultVal;
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 1) {
+    throw new TypeError(`limit must be a positive integer between 1 and ${maxVal}.`);
+  }
+  return Math.min(maxVal, Math.max(1, Math.trunc(num)));
+}
+
+function resolveFeedUrl(baseOrFull) {
+  const clean = String(baseOrFull).replace(/\/+$/, "");
+  if (clean.endsWith(".json")) {
+    return clean;
+  }
+  if (clean.endsWith("/mcp")) {
+    return `${clean.slice(0, -4)}/feed.json`;
+  }
+  return `${clean}/feed.json`;
+}
+
+/**
+ * Fetch live JSON Feed 1.1 syndication from any of the 6 flagship Moni feeds:
+ * `sharp` | `funding` | `arb` | `yield` | `swap` | `route`.
+ */
+export async function getLiveDefiFeed(params = {}, options = {}) {
+  const normalized = typeof params === "string" ? { source: params } : params ?? {};
+  const rawSource = pick(normalized, "source") ?? "sharp";
+  if (typeof rawSource !== "string" || !rawSource.trim()) {
+    throw new TypeError(
+      `getLiveDefiFeed requires a valid \`source\` (${VALID_FEED_SOURCES.join(", ")}).`
+    );
+  }
+  const source = rawSource.trim().toLowerCase();
+  if (!(source in DEFAULT_FEED_URLS)) {
+    throw new TypeError(
+      `Unknown feed source "${rawSource}". Expected one of: ${VALID_FEED_SOURCES.join(", ")}.`
+    );
+  }
+  const limit = clampLimit(pick(normalized, "limit"), 10, 50);
+  const url = options.endpoint
+    ? resolveFeedUrl(options.endpoint)
+    : DEFAULT_FEED_URLS[/** @type {keyof typeof DEFAULT_FEED_URLS} */ (source)];
+
+  const raw = await callJsonApi(url, {}, options);
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const items = rawItems.slice(0, limit).map((item) => ({
+    id: String(item?.id ?? item?.url ?? ""),
+    title: String(item?.title ?? ""),
+    url: String(item?.url ?? item?.external_url ?? ""),
+    content_text: String(item?.content_text ?? item?.summary ?? ""),
+    date_published: item?.date_published ?? null,
+    tags: Array.isArray(item?.tags) ? item.tags.map((t) => String(t)) : [],
+  }));
+
+  return {
+    ok: true,
+    source,
+    title: String(raw.title ?? ""),
+    home_page_url: String(raw.home_page_url ?? ""),
+    feed_url: String(raw.feed_url ?? url),
+    total_items: rawItems.length,
+    item_count: items.length,
+    items,
+  };
+}
+
+/**
+ * Fetch live curated verified Solana SPL tokens from `https://swap.monis.dpdns.org/feed.json`
+ * with optional case-insensitive `symbol` filter and `limit`, returning mint addresses,
+ * Rug-Shield safety verdicts, and direct execution URLs (`https://swap.monis.dpdns.org/token/<mint>`).
+ */
+export async function getSolanaVerifiedTokens(params = {}, options = {}) {
+  const normalized = typeof params === "string" ? { symbol: params } : params ?? {};
+  const rawSymbol = pick(normalized, "symbol");
+  const symbolFilter =
+    typeof rawSymbol === "string" && rawSymbol.trim() ? rawSymbol.trim() : undefined;
+  const limit = clampLimit(pick(normalized, "limit"), 20, 50);
+  const url = options.endpoint ? resolveFeedUrl(options.endpoint) : DEFAULT_FEED_URLS.swap;
+
+  const raw = await callJsonApi(url, {}, options);
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+
+  const allTokens = rawItems.map((item) => {
+    const meta = item && typeof item._moni === "object" && item._moni !== null ? item._moni : {};
+    const itemUrl = String(item?.url ?? item?.id ?? "");
+    const urlMintMatch = itemUrl.match(/\/token\/([^/?#]+)/);
+    const mint = String(meta.mint ?? (urlMintMatch ? urlMintMatch[1] : ""));
+    const title = String(item?.title ?? "");
+    const titleMatch = title.match(/^([A-Za-z0-9._-]+)\s*\(([^)]+)\)/);
+    const symbol = String(meta.symbol ?? (titleMatch ? titleMatch[1] : ""));
+    const name = String(meta.name ?? (titleMatch ? titleMatch[2] : symbol));
+    const tags = Array.isArray(item?.tags) ? item.tags.map((t) => String(t)) : [];
+    const blueChip = Boolean(meta.blueChip || tags.includes("blue-chip"));
+    const executionUrl = mint ? `https://swap.monis.dpdns.org/token/${mint}` : itemUrl;
+    return {
+      symbol,
+      name,
+      mint,
+      decimals: typeof meta.decimals === "number" ? meta.decimals : null,
+      blue_chip: blueChip,
+      safety_verdict: blueChip ? "BLUE_CHIP_VERIFIED" : "VERIFIED_LIVE_SHIELD",
+      shield_tier: blueChip ? "Blue-Chip Verified Shield" : "Live Rug-Check Shield",
+      execution_url: executionUrl,
+      fee_bps: typeof meta.feeBps === "number" ? meta.feeBps : 50,
+      non_custodial: meta.nonCustodial !== false,
+      tags,
+      date_published: item?.date_published ?? null,
+    };
+  });
+
+  let filtered = allTokens;
+  if (symbolFilter) {
+    const q = symbolFilter.toLowerCase();
+    const exact = allTokens.filter(
+      (t) => t.symbol.toLowerCase() === q || t.mint.toLowerCase() === q
+    );
+    filtered =
+      exact.length > 0
+        ? exact
+        : allTokens.filter(
+            (t) =>
+              t.symbol.toLowerCase().includes(q) ||
+              t.name.toLowerCase().includes(q) ||
+              t.mint.toLowerCase().includes(q)
+          );
+  }
+
+  const tokens = filtered.slice(0, limit);
+  return {
+    ok: true,
+    source: "swap",
+    feed_url: String(raw.feed_url ?? url),
+    symbol_filter: symbolFilter ?? null,
+    total_verified: allTokens.length,
+    matched_count: filtered.length,
+    token_count: tokens.length,
+    tokens,
+  };
+}
+
+/** Snake_case convenience aliases for direct ESM imports. */
+export const get_live_defi_feed = getLiveDefiFeed;
+export const get_solana_verified_tokens = getSolanaVerifiedTokens;
 
 // ---------------------------------------------------------------------------
 // Tool Specs, OpenAI / Anthropic Schemas, Dispatcher & Framework Adapters
@@ -1063,6 +1232,52 @@ export const TOOL_SPECS = Object.freeze([
       additionalProperties: false,
     },
   },
+  {
+    name: "getLiveDefiFeed",
+    rail: "feeds",
+    description:
+      "Fetch live JSON Feed 1.1 syndication from any of the 6 Moni DeFi flagship feeds (sharp, funding, arb, yield, swap, route), returning parsed title, home_page_url, feed_url, item_count, and items.",
+    parameters: {
+      type: "object",
+      properties: {
+        source: {
+          type: "string",
+          enum: ["sharp", "funding", "arb", "yield", "swap", "route"],
+          description:
+            "Flagship feed source: 'sharp' (Polymarket whales/UMA/perps), 'funding' (8-venue perp funding arb), 'arb' (Poly vs Kalshi spreads), 'yield' (Pendle/Morpho loops), 'swap' (Solana verified tokens), or 'route' (40 cross-chain bridge corridors).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          description: "Maximum feed items to return (default 10, max 50).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "getSolanaVerifiedTokens",
+    rail: "feeds",
+    description:
+      "Fetch curated verified Solana SPL tokens from swap.monis.dpdns.org/feed.json with optional symbol filter and limit, returning mint addresses, Rug-Shield safety verdicts, and direct execution URLs (https://swap.monis.dpdns.org/token/<mint>).",
+    parameters: {
+      type: "object",
+      properties: {
+        symbol: {
+          type: "string",
+          description: "Optional case-insensitive Solana token symbol, name, or mint filter (e.g. 'SOL', 'USDC', 'JUP', 'BONK').",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          description: "Maximum verified tokens to return (default 20, max 50).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ]);
 
 /** OpenAI Node SDK / Chat Completions tool definitions. */
@@ -1105,6 +1320,8 @@ export const TOOL_FUNCTIONS = Object.freeze({
   polymarketPerpsFunding,
   perpFundingArb,
   polymarketKalshiArb,
+  getLiveDefiFeed,
+  getSolanaVerifiedTokens,
 });
 
 const TOOL_NAME_ALIASES = Object.freeze({
@@ -1133,6 +1350,10 @@ const TOOL_NAME_ALIASES = Object.freeze({
   get_top_funding_arbs: "perpFundingArb",
   polymarket_kalshi_arb: "polymarketKalshiArb",
   get_cross_venue_arbs: "polymarketKalshiArb",
+  get_live_defi_feed: "getLiveDefiFeed",
+  live_defi_feed: "getLiveDefiFeed",
+  get_solana_verified_tokens: "getSolanaVerifiedTokens",
+  solana_verified_tokens: "getSolanaVerifiedTokens",
 });
 
 /**
@@ -1257,7 +1478,7 @@ export function createVercelAiTools(zodOrSchemaHelper, extraOptions = {}) {
  *   tools?: string[],
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
- *   endpoints?: { polymarket?: string, sharpPerps?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string }
+ *   endpoints?: { polymarket?: string, sharpPerps?: string, solana?: string, agentroute?: string, funding?: string, crossarb?: string, feeds?: string }
  * }} [options]
  */
 export function createLangChainTools(toolFactory, options = {}) {
