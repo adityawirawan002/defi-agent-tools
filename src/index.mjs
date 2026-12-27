@@ -17,7 +17,7 @@
  * Private keys are never accepted, transmitted, or stored by this package.
  */
 
-export const PACKAGE_VERSION = "1.3.0";
+export const PACKAGE_VERSION = "1.3.1";
 
 export const DEFAULT_SHARP_MCP_URL =
   (typeof process !== "undefined" && process.env?.SHARP_MCP_URL) ||
@@ -60,6 +60,317 @@ export const SOLANA_REFERRAL_ACCOUNT =
 
 const USER_AGENT = `@moni73/defi-agent-tools/${PACKAGE_VERSION} (+https://github.com/adityawirawan002/defi-agent-tools)`;
 const DEFAULT_TIMEOUT_MS = 25_000;
+
+// ---------------------------------------------------------------------------
+// 1-Click Non-Custodial Execution Deep-Link Enrichment Helpers (Additive Only)
+// ---------------------------------------------------------------------------
+
+const SHARP_BASE_URL = "https://sharp.monis.dpdns.org";
+const SHARP_TERMINAL_URL = `${SHARP_BASE_URL}/`;
+const SHARP_PERPS_TERMINAL_URL = `${SHARP_BASE_URL}/perps`;
+const SWAP_BASE_URL = "https://swap.monis.dpdns.org";
+const SWAP_TERMINAL_URL = `${SWAP_BASE_URL}/`;
+const ROUTE_BASE_URL = "https://route.monis.dpdns.org";
+const ROUTE_TERMINAL_URL = `${ROUTE_BASE_URL}/`;
+const FUNDING_BASE_URL = "https://funding.monis.dpdns.org";
+const FUNDING_TERMINAL_URL = `${FUNDING_BASE_URL}/`;
+const FUNDING_BRIDGE_URL = `${ROUTE_BASE_URL}/bridge/base-to-polygon`;
+const ARB_SCANNER_URL = "https://arb.monis.dpdns.org/";
+const YIELD_SIMULATOR_URL = "https://yield.monis.dpdns.org/";
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function buildQuickTradeUrl(slug) {
+  const clean = String(slug ?? "").trim();
+  return clean ? `${SHARP_BASE_URL}/?slug=${encodeURIComponent(clean)}` : null;
+}
+
+function buildCopyWhaleUrl(address) {
+  const clean = String(address ?? "").trim();
+  if (!clean || clean.includes("…") || clean.includes("...") || clean.includes("*")) {
+    return null;
+  }
+  return `${SHARP_BASE_URL}/?tab=copy&whale=${encodeURIComponent(clean)}`;
+}
+
+function buildPerpsTradeUrl(symbol) {
+  const clean = String(symbol ?? "").trim();
+  return clean ? `${SHARP_PERPS_TERMINAL_URL}/${encodeURIComponent(clean)}` : null;
+}
+
+function buildFundingSymbolUrl(symbol) {
+  const clean = String(symbol ?? "").trim().toUpperCase();
+  return clean ? `${FUNDING_BASE_URL}/funding/${encodeURIComponent(clean)}` : null;
+}
+
+function buildSolanaSwapUrl(mint) {
+  const clean = String(mint ?? "").trim();
+  return clean ? `${SWAP_BASE_URL}/?outputMint=${encodeURIComponent(clean)}` : SWAP_TERMINAL_URL;
+}
+
+function buildSolanaTokenPageUrl(mint) {
+  const clean = String(mint ?? "").trim();
+  return clean ? `${SWAP_BASE_URL}/token/${encodeURIComponent(clean)}` : SWAP_TERMINAL_URL;
+}
+
+function buildRouteSwapExecuteUrl({ chain = "", tokenIn = "", tokenOut = "", amount = "" } = {}) {
+  const parts = [];
+  const c = String(chain ?? "").trim();
+  const tIn = String(tokenIn ?? "").trim();
+  const tOut = String(tokenOut ?? "").trim();
+  const amt = amount !== undefined && amount !== null ? String(amount).trim() : "";
+  if (c) parts.push(`chain=${encodeURIComponent(c)}`);
+  if (tIn) parts.push(`tokenIn=${encodeURIComponent(tIn)}`);
+  if (tOut) parts.push(`tokenOut=${encodeURIComponent(tOut)}`);
+  if (amt) parts.push(`amount=${encodeURIComponent(amt)}`);
+  return parts.length > 0 ? `${ROUTE_BASE_URL}/?${parts.join("&")}` : ROUTE_TERMINAL_URL;
+}
+
+function buildRouteBridgeUrls({ originChain = "", destinationChain = "", originCurrency = "", amount = "" } = {}) {
+  const from = String(originChain ?? "").trim().toLowerCase();
+  const to = String(destinationChain ?? "").trim().toLowerCase();
+  const tokenIn = String(originCurrency ?? "").trim();
+  const amt = amount !== undefined && amount !== null ? String(amount).trim() : "";
+  const parts = ["mode=bridge"];
+  if (from) parts.push(`fromChain=${encodeURIComponent(from)}`);
+  if (to) parts.push(`toChain=${encodeURIComponent(to)}`);
+  if (tokenIn) parts.push(`tokenIn=${encodeURIComponent(tokenIn)}`);
+  if (amt) parts.push(`amount=${encodeURIComponent(amt)}`);
+  const executeUrl = `${ROUTE_BASE_URL}/?${parts.join("&")}`;
+  const corridorUrl =
+    from && to && from !== to
+      ? `${ROUTE_BASE_URL}/bridge/${encodeURIComponent(from)}-to-${encodeURIComponent(to)}`
+      : null;
+  return { executeUrl, corridorUrl };
+}
+
+function attachPolymarketItemLinks(item, { includeWhale = false } = {}) {
+  if (!isPlainObject(item)) return item;
+  const slug = String(item.slug ?? item.marketSlug ?? item.eventSlug ?? "").trim();
+  const addr = String(item.wallet ?? item.address ?? item.proxyWallet ?? "").trim();
+  const quickTradeUrl = item.quickTradeUrl || (slug ? buildQuickTradeUrl(slug) : null);
+  const copyWhaleUrl = item.copyWhaleUrl || (includeWhale && addr ? buildCopyWhaleUrl(addr) : null);
+  if (
+    (!quickTradeUrl || quickTradeUrl === item.quickTradeUrl) &&
+    (!copyWhaleUrl || copyWhaleUrl === item.copyWhaleUrl)
+  ) {
+    return item;
+  }
+  return {
+    ...item,
+    ...(quickTradeUrl ? { quickTradeUrl } : {}),
+    ...(copyWhaleUrl ? { copyWhaleUrl } : {}),
+  };
+}
+
+function enrichPolymarketPayload(payload, { includeWhale = false, slug = "", wallet = "" } = {}) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  const listKeys = [
+    "whales",
+    "signals",
+    "trades",
+    "clusters",
+    "traders",
+    "leaderboard",
+    "positions",
+    "opportunities",
+    "disputes",
+    "items",
+  ];
+  for (const key of listKeys) {
+    if (Array.isArray(enriched[key])) {
+      enriched[key] = enriched[key].map((item) => attachPolymarketItemLinks(item, { includeWhale }));
+    }
+  }
+  if (isPlainObject(enriched.market)) {
+    enriched.market = attachPolymarketItemLinks(enriched.market, { includeWhale: false });
+  }
+  const topSlug = String(
+    enriched.slug ?? enriched.marketSlug ?? enriched.eventSlug ?? enriched.market?.slug ?? slug ?? ""
+  ).trim();
+  if (!enriched.quickTradeUrl && topSlug) {
+    const quickTradeUrl = buildQuickTradeUrl(topSlug);
+    if (quickTradeUrl) enriched.quickTradeUrl = quickTradeUrl;
+  }
+  if (includeWhale) {
+    const topWallet = String(
+      enriched.wallet ?? enriched.address ?? enriched.proxyWallet ?? wallet ?? ""
+    ).trim();
+    if (!enriched.copyWhaleUrl && topWallet) {
+      const copyWhaleUrl = buildCopyWhaleUrl(topWallet);
+      if (copyWhaleUrl) enriched.copyWhaleUrl = copyWhaleUrl;
+    }
+  }
+  if (!enriched.terminalUrl) {
+    enriched.terminalUrl = SHARP_TERMINAL_URL;
+  }
+  return enriched;
+}
+
+function enrichPerpsPayload(payload, { symbol = "" } = {}) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  for (const key of ["markets", "perps", "items"]) {
+    if (Array.isArray(enriched[key])) {
+      enriched[key] = enriched[key].map((item) => {
+        if (!isPlainObject(item)) return item;
+        const sym = String(item.symbol ?? "").trim();
+        if (!sym || item.perpsTradeUrl) return item;
+        const perpsTradeUrl = buildPerpsTradeUrl(sym);
+        return perpsTradeUrl ? { ...item, perpsTradeUrl } : item;
+      });
+    }
+  }
+  const topSymbol = String(enriched.symbol ?? symbol ?? "").trim();
+  if (!enriched.perpsTradeUrl && topSymbol) {
+    const perpsTradeUrl = buildPerpsTradeUrl(topSymbol);
+    if (perpsTradeUrl) enriched.perpsTradeUrl = perpsTradeUrl;
+  }
+  if (!enriched.terminalUrl) {
+    enriched.terminalUrl = SHARP_PERPS_TERMINAL_URL;
+  }
+  return enriched;
+}
+
+function resolveSolanaTargetMint(toolName, payload, args = {}) {
+  if (!isPlainObject(payload)) return String(args.outputMint ?? args.mint ?? "").trim();
+  if (toolName === "solana_rug_check") {
+    const rawMint = typeof payload.mint === "string" ? payload.mint : payload.mint?.address;
+    return String(rawMint ?? args.mint ?? "").trim();
+  }
+  if (toolName === "solana_swap_quote") {
+    return String(payload.outputMint ?? payload.quote?.outputMint ?? args.outputMint ?? "").trim();
+  }
+  if (toolName === "solana_safe_swap_plan") {
+    const mintObj = isPlainObject(payload.mint) ? payload.mint.address : payload.mint;
+    return String(
+      payload.outputMint ??
+        payload.quote?.outputMint ??
+        payload.rugCheck?.mint?.address ??
+        mintObj ??
+        args.outputMint ??
+        ""
+    ).trim();
+  }
+  return String(payload.outputMint ?? payload.mint?.address ?? args.outputMint ?? args.mint ?? "").trim();
+}
+
+function enrichSolanaPayload(toolName, payload, args = {}) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  const mint = resolveSolanaTargetMint(toolName, enriched, args);
+  if (!enriched.swapUrl) enriched.swapUrl = buildSolanaSwapUrl(mint);
+  if (!enriched.tokenPageUrl) enriched.tokenPageUrl = buildSolanaTokenPageUrl(mint);
+  if (!enriched.terminalUrl) enriched.terminalUrl = SWAP_TERMINAL_URL;
+  return enriched;
+}
+
+function enrichAgentRouteQuotePayload(payload, args = {}) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  if (!enriched.executeUrl) {
+    enriched.executeUrl = buildRouteSwapExecuteUrl({
+      chain: enriched.chain ?? args.chain,
+      tokenIn: enriched.tokenIn ?? args.tokenIn,
+      tokenOut: enriched.tokenOut ?? args.tokenOut,
+      amount: enriched.amountIn ?? args.amountIn ?? enriched.amountInRaw ?? args.amountInRaw,
+    });
+  }
+  if (!enriched.terminalUrl) enriched.terminalUrl = ROUTE_TERMINAL_URL;
+  return enriched;
+}
+
+function enrichAgentRouteBridgePayload(payload, args = {}) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  const urls = buildRouteBridgeUrls({
+    originChain: enriched.originChain ?? enriched.fromChain ?? args.originChain,
+    destinationChain: enriched.destinationChain ?? enriched.toChain ?? args.destinationChain,
+    originCurrency: enriched.originCurrency ?? enriched.tokenIn ?? args.originCurrency,
+    amount: enriched.amount ?? args.amount ?? enriched.amountRaw ?? args.amountRaw,
+  });
+  if (!enriched.executeUrl) enriched.executeUrl = urls.executeUrl;
+  if (!enriched.corridorUrl && urls.corridorUrl) enriched.corridorUrl = urls.corridorUrl;
+  if (!enriched.terminalUrl) enriched.terminalUrl = ROUTE_TERMINAL_URL;
+  return enriched;
+}
+
+function enrichFundingArbPayload(payload, { symbol = "" } = {}) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  for (const key of ["opportunities", "arbs", "items"]) {
+    if (Array.isArray(enriched[key])) {
+      enriched[key] = enriched[key].map((item) => {
+        if (!isPlainObject(item)) return item;
+        const sym = String(item.symbol ?? "").trim();
+        if (!sym || item.fundingUrl) return item;
+        const fundingUrl = buildFundingSymbolUrl(sym);
+        return fundingUrl ? { ...item, fundingUrl } : item;
+      });
+    }
+  }
+  const topSym = String(enriched.symbol ?? symbol ?? "").trim();
+  if (!enriched.fundingUrl && topSym) {
+    const fundingUrl = buildFundingSymbolUrl(topSym);
+    if (fundingUrl) enriched.fundingUrl = fundingUrl;
+  }
+  if (!enriched.terminalUrl) enriched.terminalUrl = FUNDING_TERMINAL_URL;
+  if (!enriched.bridgeUrl) enriched.bridgeUrl = FUNDING_BRIDGE_URL;
+  return enriched;
+}
+
+function enrichCrossArbPayload(payload) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  for (const key of ["opportunities", "spreads", "arbs", "items"]) {
+    if (Array.isArray(enriched[key])) {
+      enriched[key] = enriched[key].map((item) => {
+        if (!isPlainObject(item)) return item;
+        const slug = String(
+          item.polymarketSlug ??
+            item.polySlug ??
+            item.slug ??
+            item.marketSlug ??
+            (isPlainObject(item.polymarket) ? item.polymarket.slug : "") ??
+            ""
+        ).trim();
+        if (!slug || item.tradePolymarketUrl) return item;
+        const tradePolymarketUrl = buildQuickTradeUrl(slug);
+        return tradePolymarketUrl ? { ...item, tradePolymarketUrl } : item;
+      });
+    }
+  }
+  if (!enriched.scannerUrl) enriched.scannerUrl = ARB_SCANNER_URL;
+  if (!enriched.terminalUrl) enriched.terminalUrl = SHARP_TERMINAL_URL;
+  return enriched;
+}
+
+function enrichFeedPayload(source, payload) {
+  if (!isPlainObject(payload)) return payload;
+  const enriched = { ...payload };
+  if (source === "sharp") {
+    enriched.terminalUrl = enriched.terminalUrl || SHARP_TERMINAL_URL;
+  } else if (source === "funding") {
+    enriched.terminalUrl = enriched.terminalUrl || FUNDING_TERMINAL_URL;
+    enriched.bridgeUrl = enriched.bridgeUrl || FUNDING_BRIDGE_URL;
+  } else if (source === "arb") {
+    enriched.scannerUrl = enriched.scannerUrl || ARB_SCANNER_URL;
+    enriched.terminalUrl = enriched.terminalUrl || SHARP_TERMINAL_URL;
+  } else if (source === "yield") {
+    enriched.simulatorUrl = enriched.simulatorUrl || YIELD_SIMULATOR_URL;
+    enriched.terminalUrl = enriched.terminalUrl || YIELD_SIMULATOR_URL;
+    enriched.bridgeUrl = enriched.bridgeUrl || ROUTE_TERMINAL_URL;
+  } else if (source === "swap") {
+    enriched.terminalUrl = enriched.terminalUrl || SWAP_TERMINAL_URL;
+  } else if (source === "route") {
+    enriched.executeUrl = enriched.executeUrl || ROUTE_TERMINAL_URL;
+    enriched.terminalUrl = enriched.terminalUrl || ROUTE_TERMINAL_URL;
+  }
+  return enriched;
+}
 
 /**
  * Error raised when a live DeFi MCP call fails with HTTP, network, or protocol error.
@@ -330,24 +641,26 @@ export async function polymarketWhales(params = {}, options = {}) {
   const minUsd = pick(params, "minUsd", "min_usd") ?? 0;
   const limit = pick(params, "limit") ?? 10;
   const query = pick(params, "query");
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SHARP_MCP_URL,
     "sharp_scan_whales",
     { min_usd: minUsd, limit, query },
     options
   );
+  return enrichPolymarketPayload(res, { includeWhale: true });
 }
 
 export async function polymarketTopWhales(params = {}, options = {}) {
   const timePeriod = pick(params, "timePeriod", "time_period") ?? "week";
   const sortBy = pick(params, "sortBy", "sort_by") ?? "PNL";
   const limit = pick(params, "limit") ?? 15;
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SHARP_MCP_URL,
     "sharp_top_whales",
     { time_period: timePeriod, sort_by: sortBy, limit },
     options
   );
+  return enrichPolymarketPayload(res, { includeWhale: true });
 }
 
 export async function polymarketMirrorWallet(params, options = {}) {
@@ -358,24 +671,26 @@ export async function polymarketMirrorWallet(params, options = {}) {
   }
   const limit = pick(normalized, "limit") ?? 20;
   const sortBy = pick(normalized, "sortBy", "sort_by") ?? "CURRENT_VALUE";
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SHARP_MCP_URL,
     "sharp_mirror_wallet",
     { address, limit, sort_by: sortBy },
     options
   );
+  return enrichPolymarketPayload(res, { includeWhale: true, wallet: address });
 }
 
 export async function polymarketUmaDisputes(params = {}, options = {}) {
   const status = pick(params, "status") ?? "all";
   const limit = pick(params, "limit") ?? 10;
   const minVolume = pick(params, "minVolume", "min_volume") ?? 0;
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SHARP_MCP_URL,
     "sharp_scan_uma_disputes",
     { status, limit, min_volume: minVolume },
     options
   );
+  return enrichPolymarketPayload(res, { includeWhale: false });
 }
 
 export async function polymarketBuildClobV2Order(params, options = {}) {
@@ -386,12 +701,13 @@ export async function polymarketBuildClobV2Order(params, options = {}) {
   if (typeof price !== "number" || Number.isNaN(price)) {
     throw new TypeError("polymarketBuildClobV2Order requires a numeric `price` between 0.001 and 0.999.");
   }
-  return callMcpTool(
+  const slug = pick(params, "slug");
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SHARP_MCP_URL,
     "sharp_build_clob_v2_order",
     {
       tokenId: pick(params, "tokenId", "token_id"),
-      slug: pick(params, "slug"),
+      slug,
       conditionId: pick(params, "conditionId", "condition_id"),
       outcome: pick(params, "outcome") ?? "Yes",
       side: pick(params, "side") ?? "BUY",
@@ -405,6 +721,7 @@ export async function polymarketBuildClobV2Order(params, options = {}) {
     },
     options
   );
+  return enrichPolymarketPayload(res, { includeWhale: false, slug: typeof slug === "string" ? slug : "" });
 }
 
 // ---------------------------------------------------------------------------
@@ -417,12 +734,13 @@ export async function solanaRugCheck(params, options = {}) {
   if (!mint || typeof mint !== "string") {
     throw new TypeError("solanaRugCheck requires a non-empty `mint` address or symbol string.");
   }
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SWAP_MCP_URL,
     "solana_rug_check",
     { mint },
     options
   );
+  return enrichSolanaPayload("solana_rug_check", res, { mint });
 }
 
 export async function solanaSwapQuote(params, options = {}) {
@@ -434,7 +752,7 @@ export async function solanaSwapQuote(params, options = {}) {
   if (!inputMint || !outputMint) {
     throw new TypeError("solanaSwapQuote requires `inputMint` and `outputMint`.");
   }
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SWAP_MCP_URL,
     "solana_swap_quote",
     {
@@ -447,6 +765,7 @@ export async function solanaSwapQuote(params, options = {}) {
     },
     options
   );
+  return enrichSolanaPayload("solana_swap_quote", res, { inputMint, outputMint });
 }
 
 export async function solanaSafeSwapPlan(params, options = {}) {
@@ -459,7 +778,7 @@ export async function solanaSafeSwapPlan(params, options = {}) {
   if (!inputMint || !outputMint || typeof amountUi !== "number") {
     throw new TypeError("solanaSafeSwapPlan requires `inputMint`, `outputMint`, and numeric `amountUi`.");
   }
-  return callMcpTool(
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_SWAP_MCP_URL,
     "solana_safe_swap_plan",
     {
@@ -471,6 +790,7 @@ export async function solanaSafeSwapPlan(params, options = {}) {
     },
     options
   );
+  return enrichSolanaPayload("solana_safe_swap_plan", res, { inputMint, outputMint });
 }
 
 // ---------------------------------------------------------------------------
@@ -487,15 +807,17 @@ export async function agentRouteQuote(params, options = {}) {
   if (!chain || !tokenIn || !tokenOut) {
     throw new TypeError("agentRouteQuote requires `chain`, `tokenIn`, and `tokenOut`.");
   }
-  return callMcpTool(
+  const amountIn = pick(params, "amountIn", "amount_in");
+  const amountInRaw = pick(params, "amountInRaw", "amount_in_raw");
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_ROUTE_MCP_URL,
     "get_swap_quote",
     {
       chain,
       tokenIn,
       tokenOut,
-      amountIn: pick(params, "amountIn", "amount_in"),
-      amountInRaw: pick(params, "amountInRaw", "amount_in_raw"),
+      amountIn,
+      amountInRaw,
       tokenInDecimals: pick(params, "tokenInDecimals", "token_in_decimals"),
       tokenOutDecimals: pick(params, "tokenOutDecimals", "token_out_decimals"),
       taker: pick(params, "taker"),
@@ -504,6 +826,13 @@ export async function agentRouteQuote(params, options = {}) {
     },
     options
   );
+  return enrichAgentRouteQuotePayload(res, {
+    chain,
+    tokenIn,
+    tokenOut,
+    amountIn,
+    amountInRaw,
+  });
 }
 
 export async function agentRouteBridgeQuote(params, options = {}) {
@@ -519,7 +848,9 @@ export async function agentRouteBridgeQuote(params, options = {}) {
       "agentRouteBridgeQuote requires `originChain`, `destinationChain`, `originCurrency`, and `destinationCurrency`."
     );
   }
-  return callMcpTool(
+  const amount = pick(params, "amount");
+  const amountRaw = pick(params, "amountRaw", "amount_raw");
+  const res = await callMcpTool(
     options.endpoint ?? DEFAULT_ROUTE_MCP_URL,
     "get_cross_chain_bridge_quote",
     {
@@ -527,8 +858,8 @@ export async function agentRouteBridgeQuote(params, options = {}) {
       destinationChain,
       originCurrency,
       destinationCurrency,
-      amount: pick(params, "amount"),
-      amountRaw: pick(params, "amountRaw", "amount_raw"),
+      amount,
+      amountRaw,
       originDecimals: pick(params, "originDecimals", "origin_decimals"),
       destinationDecimals: pick(params, "destinationDecimals", "destination_decimals"),
       user: pick(params, "user"),
@@ -538,6 +869,14 @@ export async function agentRouteBridgeQuote(params, options = {}) {
     },
     options
   );
+  return enrichAgentRouteBridgePayload(res, {
+    originChain,
+    destinationChain,
+    originCurrency,
+    destinationCurrency,
+    amount,
+    amountRaw,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -567,7 +906,8 @@ export async function polymarketPerpsFunding(params = {}, options = {}) {
   } else {
     url = resolveRestUrl(DEFAULT_SHARP_PERPS_API_URL, "/api/perps");
   }
-  return callJsonApi(url, { category, sort, symbol, limit }, options);
+  const res = await callJsonApi(url, { category, sort, symbol, limit }, options);
+  return enrichPerpsPayload(res, { symbol: symbol ?? "" });
 }
 
 export async function perpFundingArb(params = {}, options = {}) {
@@ -578,7 +918,8 @@ export async function perpFundingArb(params = {}, options = {}) {
     options.endpoint ?? DEFAULT_FUNDING_API_URL,
     "/api/opportunities"
   );
-  return callJsonApi(url, { symbol, dexOnly, limit }, options);
+  const res = await callJsonApi(url, { symbol, dexOnly, limit }, options);
+  return enrichFundingArbPayload(res, { symbol: typeof symbol === "string" ? symbol : "" });
 }
 
 export async function polymarketKalshiArb(params = {}, options = {}) {
@@ -587,7 +928,8 @@ export async function polymarketKalshiArb(params = {}, options = {}) {
     options.endpoint ?? DEFAULT_ARB_API_URL,
     "/api/spreads"
   );
-  return callJsonApi(url, { limit }, options);
+  const res = await callJsonApi(url, { limit }, options);
+  return enrichCrossArbPayload(res);
 }
 
 // ---------------------------------------------------------------------------
@@ -659,7 +1001,7 @@ export async function getLiveDefiFeed(params = {}, options = {}) {
     tags: Array.isArray(item?.tags) ? item.tags.map((t) => String(t)) : [],
   }));
 
-  return {
+  return enrichFeedPayload(source, {
     ok: true,
     source,
     title: String(raw.title ?? ""),
@@ -668,7 +1010,7 @@ export async function getLiveDefiFeed(params = {}, options = {}) {
     total_items: rawItems.length,
     item_count: items.length,
     items,
-  };
+  });
 }
 
 /**
@@ -708,6 +1050,9 @@ export async function getSolanaVerifiedTokens(params = {}, options = {}) {
       safety_verdict: blueChip ? "BLUE_CHIP_VERIFIED" : "VERIFIED_LIVE_SHIELD",
       shield_tier: blueChip ? "Blue-Chip Verified Shield" : "Live Rug-Check Shield",
       execution_url: executionUrl,
+      swapUrl: buildSolanaSwapUrl(mint),
+      tokenPageUrl: buildSolanaTokenPageUrl(mint),
+      terminalUrl: SWAP_TERMINAL_URL,
       fee_bps: typeof meta.feeBps === "number" ? meta.feeBps : 50,
       non_custodial: meta.nonCustodial !== false,
       tags,
@@ -733,6 +1078,7 @@ export async function getSolanaVerifiedTokens(params = {}, options = {}) {
   }
 
   const tokens = filtered.slice(0, limit);
+  const firstMint = tokens[0]?.mint ?? "";
   return {
     ok: true,
     source: "swap",
@@ -742,6 +1088,9 @@ export async function getSolanaVerifiedTokens(params = {}, options = {}) {
     matched_count: filtered.length,
     token_count: tokens.length,
     tokens,
+    swapUrl: buildSolanaSwapUrl(firstMint),
+    tokenPageUrl: buildSolanaTokenPageUrl(firstMint),
+    terminalUrl: SWAP_TERMINAL_URL,
   };
 }
 

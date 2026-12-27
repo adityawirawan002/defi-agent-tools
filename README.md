@@ -164,7 +164,7 @@ const tools = createLangChainTools(tool, {
 | `getLiveDefiFeed` (`get_live_defi_feed`) | 6× JSON Feed 1.1 (`{sharp,funding,arb,yield,swap,route}.monis.dpdns.org/feed.json`) | Live JSON Feed 1.1 syndication across all 6 Moni DeFi flagships (`source`, `limit` 1–50) |
 | `getSolanaVerifiedTokens` (`get_solana_verified_tokens`) | moni-swap (`swap.monis.dpdns.org/feed.json`) | Curated verified Solana SPL tokens with mint address, Rug-Shield safety verdict, and direct `/token/<mint>` execution URL |
 
-`dispatchTool(name, args)` accepts both camelCase (`polymarketWhales`) and snake_case (`polymarket_whales`) tool names, plus JSON strings or plain objects.
+`dispatchTool(name, args)` accepts both camelCase (`polymarketWhales`) and snake_case (`polymarket_whales`) tool names, plus JSON strings or plain objects. Starting in `v1.3.1`, every tool response is enriched additively with 1-click non-custodial execution deep links (`quickTradeUrl`, `copyWhaleUrl`, `perpsTradeUrl`, `swapUrl`, `tokenPageUrl`, `executeUrl`, `corridorUrl`, `tradePolymarketUrl`, `scannerUrl`, `terminalUrl`, `simulatorUrl`, `bridgeUrl`).
 
 ---
 
@@ -182,7 +182,7 @@ All data scans, whale feeds, UMA dispute lookups, Rug-Shield checks, swap/bridge
 
 ## Ecosystem & Twin Packages
 
-- **Python Twin (Zero-Dep, OpenAI Agents / LangChain / CrewAI)**: [github.com/adityawirawan002/defi-agent-tools-py](https://github.com/adityawirawan002/defi-agent-tools-py)
+- **Python Twin (`v0.4.1`, Zero-Dep, OpenAI Agents / LangChain / CrewAI)**: [github.com/adityawirawan002/defi-agent-tools-py](https://github.com/adityawirawan002/defi-agent-tools-py)
 - **Live Data Flagships**:
   - [Polymarket Perps: OPENAI-USD](https://sharp.monis.dpdns.org/perps/OPENAI-USD) &middot; [H100-USD](https://sharp.monis.dpdns.org/perps/H100-USD)
   - [8-Venue Funding Radar: BTC](https://funding.monis.dpdns.org/funding/BTC)
@@ -191,13 +191,13 @@ All data scans, whale feeds, UMA dispute lookups, Rug-Shield checks, swap/bridge
 - **Starters & Monitors**:
   - [polymarket-clob-v2-starter](https://adityawirawan002.github.io/polymarket-clob-v2-starter/)
   - [solana-token-rug-monitor](https://github.com/adityawirawan002/solana-token-rug-monitor)
-- **Hugging Face Spaces (7) & Open Dataset**:
+- **Hugging Face Spaces (7) & Open Datasets (2)**:
   - [Whale Radar](https://huggingface.co/spaces/Moni73/polymarket-whale-radar) &middot; [Solana Rug-Shield](https://huggingface.co/spaces/Moni73/solana-rug-shield-swap) &middot; [59-Chain AgentRoute](https://huggingface.co/spaces/Moni73/agentroute-crosschain-swap) &middot; [Poly-Kalshi Arb](https://huggingface.co/spaces/Moni73/polymarket-kalshi-arb-scanner) &middot; [Funding & Yield](https://huggingface.co/spaces/Moni73/defi-funding-yield-radar) &middot; [CLOB V2 Playground](https://huggingface.co/spaces/Moni73/polymarket-clob-v2-playground) &middot; [15-Tool AI Playground](https://huggingface.co/spaces/Moni73/defi-agent-tools-playground)
-  - Open Dataset: [Moni73/polymarket-whale-uma-perps-snapshot](https://huggingface.co/datasets/Moni73/polymarket-whale-uma-perps-snapshot)
+  - Open Datasets: [Moni73/polymarket-whale-uma-perps-snapshot](https://huggingface.co/datasets/Moni73/polymarket-whale-uma-perps-snapshot) &middot; [Moni73/solana-rug-safety-and-defi-funding-snapshot](https://huggingface.co/datasets/Moni73/solana-rug-safety-and-defi-funding-snapshot)
 - **Official MCP Registry Servers**:
-  - `io.github.adityawirawan002/sharp-polymarket` (`npx @moni73/sharp-poly-cli`) — `https://sharp.monis.dpdns.org/mcp`
-  - `io.github.adityawirawan002/solana-rug-swap` (`npx @moni73/solana-rug-swap-mcp`) — `https://swap.monis.dpdns.org/mcp`
-  - `io.github.adityawirawan002/agentroute` (`npx @moni73/swap-widget`) — `https://route.monis.dpdns.org/mcp`
+  - `io.github.adityawirawan002/sharp-polymarket` (`npx @moni73/sharp-poly-cli@1.4.2`) — `https://sharp.monis.dpdns.org/mcp`
+  - `io.github.adityawirawan002/solana-rug-swap` (`npx @moni73/solana-rug-swap-mcp@1.0.2`) — `https://swap.monis.dpdns.org/mcp`
+  - `io.github.adityawirawan002/agentroute` (`npx @moni73/swap-widget@1.1.0`) — `https://route.monis.dpdns.org/mcp`
 - **Browser Extensions (MV3, Firefox & Chrome)**:
   - [solana-rug-shield-extension](https://github.com/adityawirawan002/solana-rug-shield-extension)
   - [sharp-polymarket-overlay](https://github.com/adityawirawan002/sharp-polymarket-overlay)

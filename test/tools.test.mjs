@@ -82,7 +82,7 @@ function makeMockFetch(responder) {
 }
 
 test("offline: exports exact 15 tools and valid OpenAI/Anthropic schemas", () => {
-  assert.equal(PACKAGE_VERSION, "1.3.0");
+  assert.equal(PACKAGE_VERSION, "1.3.1");
   assert.equal(DEFAULT_SHARP_PERPS_API_URL, "https://sharp.monis.dpdns.org/api/perps");
   assert.equal(Object.keys(DEFAULT_FEED_URLS).length, 6);
   assert.equal(get_live_defi_feed, getLiveDefiFeed);
@@ -353,7 +353,13 @@ test("offline: createVercelAiTools and createLangChainTools adapt schemas and ex
   assert.equal(vercelTools.solanaRugCheck.inputSchema.wrapped, true);
 
   const out = await vercelTools.solanaRugCheck.execute({ mint: "USDC" });
-  assert.deepEqual(out, { ok: true, mcpTool: "solana_rug_check" });
+  assert.deepEqual(out, {
+    ok: true,
+    mcpTool: "solana_rug_check",
+    swapUrl: "https://swap.monis.dpdns.org/?outputMint=USDC",
+    tokenPageUrl: "https://swap.monis.dpdns.org/token/USDC",
+    terminalUrl: "https://swap.monis.dpdns.org/",
+  });
 
   const defaultVercel = createVercelAiTools();
   assert.equal(Object.keys(defaultVercel).length, 15);
@@ -517,10 +523,271 @@ test("offline: src/index.d.ts syntax sanity and complete runtime export coverage
   }
 });
 
+test("offline: additive 1-click non-custodial execution deep-link enrichment across all rails", async () => {
+  const usdcMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const jupMint = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
+  const fullWallet = "0x4bff30af91642dc7d2b19a8664378fe55c45fc26";
+
+  const { fetchImpl } = makeMockFetch(({ url, body }) => {
+    if (body?.params?.name === "sharp_scan_whales") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              whales: [
+                { id: "w1", slug: "btc-above-100k", wallet: fullWallet, usd: 25000 },
+                { id: "w2", marketSlug: "eth-above-5k", wallet: "0x4bff...fc26", usd: 12000 },
+              ],
+              clusters: [{ id: "c1", eventSlug: "fed-rate-cut", wallets: 4 }],
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "sharp_top_whales") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              whales: [{ address: fullWallet, pnl: 42000 }],
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "sharp_mirror_wallet") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              address: fullWallet,
+              positions: [{ slug: "openai-ipo-2026", size: 500 }],
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "sharp_scan_uma_disputes") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              opportunities: [{ slug: "uma-test-market", disputeScore: 88 }],
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "sharp_build_clob_v2_order") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              nonCustodial: true,
+              market: { slug: "btc-above-100k" },
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "solana_rug_check") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              verdict: "SAFE",
+              score: 98,
+              mint: { address: usdcMint },
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "solana_swap_quote" || body?.params?.name === "solana_safe_swap_plan") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              outputMint: jupMint,
+              outAmount: "1234567",
+            },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "get_swap_quote") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: { ok: true, chain: "base", amountOut: "29.50" },
+          },
+        },
+      };
+    }
+    if (body?.params?.name === "get_cross_chain_bridge_quote") {
+      return {
+        json: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              ok: true,
+              originChain: "base",
+              destinationChain: "polygon",
+              provider: "across",
+            },
+          },
+        },
+      };
+    }
+    if (url.startsWith(DEFAULT_SHARP_PERPS_API_URL)) {
+      return {
+        json: {
+          ok: true,
+          markets: [{ symbol: "OPENAI-USD", fundingAprPct: 14.2 }],
+        },
+      };
+    }
+    if (url.startsWith(DEFAULT_FUNDING_API_URL)) {
+      return {
+        json: {
+          ok: true,
+          opportunities: [{ symbol: "BTC", netApr: 22.4 }],
+        },
+      };
+    }
+    if (url.startsWith(DEFAULT_ARB_API_URL)) {
+      return {
+        json: {
+          ok: true,
+          opportunities: [{ id: "arb-1", polymarket: { slug: "us-recession-2026" }, netEdgePct: 3.1 }],
+        },
+      };
+    }
+    return {
+      json: {
+        version: "https://jsonfeed.org/version/1.1",
+        title: "LoopGuard Yield Feed",
+        home_page_url: "https://yield.monis.dpdns.org/",
+        feed_url: url,
+        items: [{ id: "y1", title: "PT-sUSDe Loop", url: "https://yield.monis.dpdns.org/" }],
+      },
+    };
+  });
+
+  const opts = { fetchImpl };
+
+  const whales = await polymarketWhales({ limit: 2 }, opts);
+  assert.equal(whales.ok, true);
+  assert.equal(whales.terminalUrl, "https://sharp.monis.dpdns.org/");
+  assert.equal(whales.whales[0].usd, 25000);
+  assert.equal(whales.whales[0].quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=btc-above-100k");
+  assert.equal(whales.whales[0].copyWhaleUrl, `https://sharp.monis.dpdns.org/?tab=copy&whale=${fullWallet}`);
+  assert.equal(whales.whales[1].quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=eth-above-5k");
+  assert.equal(whales.whales[1].copyWhaleUrl, undefined);
+  assert.equal(whales.clusters[0].quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=fed-rate-cut");
+
+  const top = await polymarketTopWhales({}, opts);
+  assert.equal(top.terminalUrl, "https://sharp.monis.dpdns.org/");
+  assert.equal(top.whales[0].copyWhaleUrl, `https://sharp.monis.dpdns.org/?tab=copy&whale=${fullWallet}`);
+
+  const mirror = await polymarketMirrorWallet(fullWallet, opts);
+  assert.equal(mirror.terminalUrl, "https://sharp.monis.dpdns.org/");
+  assert.equal(mirror.copyWhaleUrl, `https://sharp.monis.dpdns.org/?tab=copy&whale=${fullWallet}`);
+  assert.equal(mirror.positions[0].quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=openai-ipo-2026");
+
+  const uma = await polymarketUmaDisputes({}, opts);
+  assert.equal(uma.terminalUrl, "https://sharp.monis.dpdns.org/");
+  assert.equal(uma.opportunities[0].quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=uma-test-market");
+
+  const order = await polymarketBuildClobV2Order({ price: 0.45, slug: "btc-above-100k", usd: 10 }, opts);
+  assert.equal(order.terminalUrl, "https://sharp.monis.dpdns.org/");
+  assert.equal(order.quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=btc-above-100k");
+  assert.equal(order.market.quickTradeUrl, "https://sharp.monis.dpdns.org/?slug=btc-above-100k");
+
+  const perps = await polymarketPerpsFunding({ symbol: "OPENAI-USD" }, opts);
+  assert.equal(perps.terminalUrl, "https://sharp.monis.dpdns.org/perps");
+  assert.equal(perps.perpsTradeUrl, "https://sharp.monis.dpdns.org/perps/OPENAI-USD");
+  assert.equal(perps.markets[0].perpsTradeUrl, "https://sharp.monis.dpdns.org/perps/OPENAI-USD");
+
+  const rug = await solanaRugCheck(usdcMint, opts);
+  assert.equal(rug.verdict, "SAFE");
+  assert.equal(rug.swapUrl, `https://swap.monis.dpdns.org/?outputMint=${usdcMint}`);
+  assert.equal(rug.tokenPageUrl, `https://swap.monis.dpdns.org/token/${usdcMint}`);
+  assert.equal(rug.terminalUrl, "https://swap.monis.dpdns.org/");
+
+  const swapQuote = await solanaSwapQuote({ inputMint: "SOL", outputMint: jupMint, amountUi: 0.1 }, opts);
+  assert.equal(swapQuote.swapUrl, `https://swap.monis.dpdns.org/?outputMint=${jupMint}`);
+  assert.equal(swapQuote.tokenPageUrl, `https://swap.monis.dpdns.org/token/${jupMint}`);
+  assert.equal(swapQuote.terminalUrl, "https://swap.monis.dpdns.org/");
+
+  const swapPlan = await solanaSafeSwapPlan({ inputMint: "SOL", outputMint: jupMint, amountUi: 0.1 }, opts);
+  assert.equal(swapPlan.swapUrl, `https://swap.monis.dpdns.org/?outputMint=${jupMint}`);
+  assert.equal(swapPlan.tokenPageUrl, `https://swap.monis.dpdns.org/token/${jupMint}`);
+  assert.equal(swapPlan.terminalUrl, "https://swap.monis.dpdns.org/");
+
+  const routeSwap = await agentRouteQuote({ chain: "base", tokenIn: "ETH", tokenOut: "USDC", amountIn: "0.01" }, opts);
+  assert.equal(routeSwap.amountOut, "29.50");
+  assert.equal(routeSwap.executeUrl, "https://route.monis.dpdns.org/?chain=base&tokenIn=ETH&tokenOut=USDC&amount=0.01");
+  assert.equal(routeSwap.terminalUrl, "https://route.monis.dpdns.org/");
+
+  const routeBridge = await agentRouteBridgeQuote(
+    { originChain: "base", destinationChain: "polygon", originCurrency: "USDC", destinationCurrency: "USDC", amount: "25" },
+    opts
+  );
+  assert.equal(routeBridge.provider, "across");
+  assert.equal(routeBridge.executeUrl, "https://route.monis.dpdns.org/?mode=bridge&fromChain=base&toChain=polygon&tokenIn=USDC&amount=25");
+  assert.equal(routeBridge.corridorUrl, "https://route.monis.dpdns.org/bridge/base-to-polygon");
+  assert.equal(routeBridge.terminalUrl, "https://route.monis.dpdns.org/");
+
+  const funding = await perpFundingArb({ symbol: "BTC" }, opts);
+  assert.equal(funding.terminalUrl, "https://funding.monis.dpdns.org/");
+  assert.equal(funding.bridgeUrl, "https://route.monis.dpdns.org/bridge/base-to-polygon");
+  assert.equal(funding.fundingUrl, "https://funding.monis.dpdns.org/funding/BTC");
+  assert.equal(funding.opportunities[0].fundingUrl, "https://funding.monis.dpdns.org/funding/BTC");
+
+  const arb = await polymarketKalshiArb({ limit: 3 }, opts);
+  assert.equal(arb.scannerUrl, "https://arb.monis.dpdns.org/");
+  assert.equal(arb.terminalUrl, "https://sharp.monis.dpdns.org/");
+  assert.equal(arb.opportunities[0].tradePolymarketUrl, "https://sharp.monis.dpdns.org/?slug=us-recession-2026");
+
+  const yieldFeed = await getLiveDefiFeed({ source: "yield", limit: 3 }, opts);
+  assert.equal(yieldFeed.simulatorUrl, "https://yield.monis.dpdns.org/");
+  assert.equal(yieldFeed.terminalUrl, "https://yield.monis.dpdns.org/");
+  assert.equal(yieldFeed.bridgeUrl, "https://route.monis.dpdns.org/");
+});
+
 test("live: Polymarket CLOB V2 (sharp.monis.dpdns.org) smoke tests", { skip: SKIP_LIVE }, async () => {
   const whales = await polymarketWhales({ limit: 2 });
   const items = whales.whales ?? whales.signals ?? [];
   assert.ok(Array.isArray(items), "Expected whales/signals array");
+  assert.ok(
+    typeof whales.terminalUrl === "string" && whales.terminalUrl.startsWith("https://sharp.monis.dpdns.org/"),
+    `Expected Sharp terminalUrl, got ${whales.terminalUrl}`
+  );
 
   const top = await polymarketTopWhales({ timePeriod: "week", sortBy: "PNL", limit: 2 });
   assert.ok(Array.isArray(top.whales) && top.whales.length > 0, "Expected non-empty top whales");
@@ -550,14 +817,20 @@ test("live: Solana Rug-Shield + Jupiter Ultra V2 (swap.monis.dpdns.org) smoke te
   const rug = await solanaRugCheck("USDC");
   assert.ok(["SAFE", "CAUTION", "DANGER", "HIGH_RISK"].includes(rug.verdict));
   assert.equal(typeof rug.score, "number");
+  assert.equal(rug.terminalUrl, "https://swap.monis.dpdns.org/");
+  assert.match(rug.swapUrl, /^https:\/\/swap\.monis\.dpdns\.org\/\?outputMint=/);
+  assert.match(rug.tokenPageUrl, /^https:\/\/swap\.monis\.dpdns\.org\/token\//);
 
   const quote = await solanaSwapQuote({ inputMint: "SOL", outputMint: "USDC", amountUi: 0.05 });
   assert.ok(quote.outAmount || quote.quote, "Expected swap quote output");
+  assert.equal(quote.terminalUrl, "https://swap.monis.dpdns.org/");
+  assert.match(quote.swapUrl, /^https:\/\/swap\.monis\.dpdns\.org\/\?outputMint=/);
 
   const plan = await solanaSafeSwapPlan({ inputMint: "SOL", outputMint: "USDC", amountUi: 0.05 });
   assert.equal(plan.ok, true);
   assert.equal(plan.nonCustodial, true);
   assert.ok("riskGate" in plan);
+  assert.equal(plan.terminalUrl, "https://swap.monis.dpdns.org/");
   const referral =
     plan.quote?.referralAccount ??
     plan.referral?.account ??
@@ -576,6 +849,7 @@ test("live: 59-Chain AgentRoute (route.monis.dpdns.org) smoke tests", { skip: SK
   });
   assert.equal(swapQuote.ok, true);
   assert.ok(swapQuote.amountOut, "Expected amountOut in AgentRoute quote");
+  assert.match(swapQuote.executeUrl, /^https:\/\/route\.monis\.dpdns\.org\/\?/);
 
   const bridgeQuote = await agentRouteBridgeQuote({
     originChain: "base",
@@ -588,6 +862,8 @@ test("live: 59-Chain AgentRoute (route.monis.dpdns.org) smoke tests", { skip: SK
   assert.equal(bridgeQuote.ok, true);
   assert.equal(bridgeQuote.originChain, "base");
   assert.equal(bridgeQuote.destinationChain, "arbitrum");
+  assert.match(bridgeQuote.executeUrl, /^https:\/\/route\.monis\.dpdns\.org\/\?mode=bridge/);
+  assert.equal(bridgeQuote.corridorUrl, "https://route.monis.dpdns.org/bridge/base-to-arbitrum");
 });
 
 test("live: Polymarket Perps Funding, 8-Venue Perp Arb & Poly vs Kalshi CrossArb smoke tests", { skip: SKIP_LIVE }, async () => {
@@ -604,6 +880,8 @@ test("live: Polymarket Perps Funding, 8-Venue Perp Arb & Poly vs Kalshi CrossArb
   assert.equal(openaiPerp.symbol, "OPENAI-USD");
   assert.ok(Array.isArray(openaiPerp.markets) && openaiPerp.markets.length === 1);
   assert.equal(openaiPerp.markets[0].symbol, "OPENAI-USD");
+  assert.equal(openaiPerp.terminalUrl, "https://sharp.monis.dpdns.org/perps");
+  assert.equal(openaiPerp.markets[0].perpsTradeUrl, "https://sharp.monis.dpdns.org/perps/OPENAI-USD");
 
   const openaiLower = await dispatchTool("polymarket_perps_funding", { symbol: "openai-usd" });
   assert.equal(openaiLower.ok, true);
@@ -613,11 +891,14 @@ test("live: Polymarket Perps Funding, 8-Venue Perp Arb & Poly vs Kalshi CrossArb
   assert.equal(fundingArb.ok, true);
   assert.ok(Array.isArray(fundingArb.activeVenues) && fundingArb.activeVenues.length >= 6);
   assert.ok(Array.isArray(fundingArb.opportunities) && fundingArb.opportunities.length > 0);
+  assert.equal(fundingArb.terminalUrl, "https://funding.monis.dpdns.org/");
+  assert.equal(fundingArb.bridgeUrl, "https://route.monis.dpdns.org/bridge/base-to-polygon");
 
   const spreads = await polymarketKalshiArb({ limit: 3 });
   assert.equal(spreads.ok, true);
   assert.equal(spreads.service, "crossarb");
   assert.ok(Array.isArray(spreads.opportunities) && spreads.opportunities.length > 0);
+  assert.equal(spreads.scannerUrl, "https://arb.monis.dpdns.org/");
 });
 
 test("live: getLiveDefiFeed (sharp & swap) and getSolanaVerifiedTokens smoke tests", { skip: SKIP_LIVE }, async () => {
