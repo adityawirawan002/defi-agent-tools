@@ -17,7 +17,7 @@
  * Private keys are never accepted, transmitted, or stored by this package.
  */
 
-export const PACKAGE_VERSION = "1.3.1";
+export const PACKAGE_VERSION = "1.4.0";
 
 export const DEFAULT_SHARP_MCP_URL =
   (typeof process !== "undefined" && process.env?.SHARP_MCP_URL) ||
@@ -1710,7 +1710,7 @@ const TOOL_NAME_ALIASES = Object.freeze({
  * @param {string} name
  * @returns {keyof typeof TOOL_FUNCTIONS}
  */
-function resolveToolName(name) {
+export function resolveToolName(name) {
   if (typeof name !== "string" || !name.trim()) {
     throw new TypeError("Tool name must be a non-empty string.");
   }
@@ -1868,3 +1868,60 @@ export function createLangChainTools(toolFactory, options = {}) {
   }
   return built;
 }
+
+/**
+ * Create an array of runnable DeFi tool definitions (all 15 by default, or filtered via `config.tools`).
+ * Each entry exposes `name`, `rail`, `description`, `inputSchema`, `parameters`, and `execute(args)`.
+ *
+ * @param {{
+ *   tools?: string[],
+ *   timeoutMs?: number,
+ *   fetchImpl?: typeof fetch,
+ *   endpoints?: {
+ *     polymarket?: string,
+ *     sharpPerps?: string,
+ *     solana?: string,
+ *     agentroute?: string,
+ *     funding?: string,
+ *     crossarb?: string,
+ *     feeds?: string,
+ *   },
+ * }} [config]
+ */
+export function createDefiTools(config = {}) {
+  const selectedNames = Array.isArray(config.tools)
+    ? new Set(config.tools.map(resolveToolName))
+    : null;
+
+  const built = [];
+  for (const spec of TOOL_SPECS) {
+    if (selectedNames && !selectedNames.has(spec.name)) {
+      continue;
+    }
+    const endpoint =
+      spec.name === "polymarketPerpsFunding"
+        ? config.endpoints?.sharpPerps ?? config.endpoints?.[spec.rail]
+        : config.endpoints?.[spec.rail];
+    const callOpts = {
+      ...(endpoint ? { endpoint } : {}),
+      ...(config.timeoutMs !== undefined ? { timeoutMs: config.timeoutMs } : {}),
+      ...(config.fetchImpl ? { fetchImpl: config.fetchImpl } : {}),
+    };
+    built.push({
+      name: spec.name,
+      rail: spec.rail,
+      description: spec.description,
+      inputSchema: spec.parameters,
+      parameters: spec.parameters,
+      execute: async (args = {}) => dispatchTool(spec.name, args, callOpts),
+    });
+  }
+  return built;
+}
+
+export {
+  MCP_PROTOCOL_VERSION,
+  SUPPORTED_MCP_PROTOCOL_VERSIONS,
+  createMcpRequestHandler,
+  runStdioMcpServer,
+} from "./mcp.mjs";

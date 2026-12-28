@@ -2,7 +2,7 @@
 
 [![Live Tool Playground](https://img.shields.io/badge/Live%20Playground-GitHub%20Pages-00d395?style=for-the-badge)](https://adityawirawan002.github.io/defi-agent-tools/)
 
-Zero-dependency ESM + TypeScript AI-agent toolpack for **non-custodial DeFi & prediction market execution** across **Vercel AI SDK**, **OpenAI Node SDK**, **Anthropic SDK**, and **LangChain.js**.
+Zero-dependency ESM + TypeScript AI-agent toolpack & **built-in 15-tool stdio MCP server** (`io.github.adityawirawan002/defi-agent-tools`) for **non-custodial DeFi & prediction market execution** across **Claude Desktop, Cursor, Windsurf, Vercel AI SDK, OpenAI Node SDK, Anthropic SDK, and LangChain.js**.
 
 **Interactive Browser Playground (test all 15 live tools + 6× JSON Feed 1.1 live tester with zero setup):** [https://adityawirawan002.github.io/defi-agent-tools/](https://adityawirawan002.github.io/defi-agent-tools/)
 
@@ -15,6 +15,31 @@ Zero-dependency ESM + TypeScript AI-agent toolpack for **non-custodial DeFi & pr
   - **Solana Rug-Shield + Jupiter Ultra V2 (`swap.monis.dpdns.org`)** — on-chain SPL/Token-2022 rug check, curated verified Solana SPL token directory (`getSolanaVerifiedTokens`), Jupiter Ultra V2 swap quotes, atomic pre-trade safe swap plans.
   - **59-Chain AgentRoute (`route.monis.dpdns.org`)** — single-chain EVM/Solana DEX quotes & 59-chain cross-chain bridge quotes (Relay, Across, deBridge DLN, LI.FI, Mayan Swift).
   - **6× Live JSON Feed 1.1 Syndication (`getLiveDefiFeed`)** — unified JSON Feed 1.1 reader for `sharp`, `funding`, `arb`, `yield`, `swap`, and `route`.
+
+---
+
+## 1-Command MCP Quickstart (15 Tools, Zero API Keys)
+
+Run all 15 DeFi tools directly over stdio MCP (`2025-03-26` / `2024-11-05`):
+
+```bash
+npx -y @moni73/defi-agent-tools
+```
+
+Add to **Claude Desktop**, **Cursor**, or **Windsurf** (`mcpServers` config):
+
+```json
+{
+  "mcpServers": {
+    "defi-agent-tools": {
+      "command": "npx",
+      "args": ["-y", "@moni73/defi-agent-tools"]
+    }
+  }
+}
+```
+
+Also usable programmatically in Node/Edge via `createMcpRequestHandler(config)` and `createDefiTools(config)`.
 
 ---
 
@@ -195,6 +220,7 @@ All data scans, whale feeds, UMA dispute lookups, Rug-Shield checks, swap/bridge
   - [Whale Radar](https://huggingface.co/spaces/Moni73/polymarket-whale-radar) &middot; [Solana Rug-Shield](https://huggingface.co/spaces/Moni73/solana-rug-shield-swap) &middot; [59-Chain AgentRoute](https://huggingface.co/spaces/Moni73/agentroute-crosschain-swap) &middot; [Poly-Kalshi Arb](https://huggingface.co/spaces/Moni73/polymarket-kalshi-arb-scanner) &middot; [Funding & Yield](https://huggingface.co/spaces/Moni73/defi-funding-yield-radar) &middot; [CLOB V2 Playground](https://huggingface.co/spaces/Moni73/polymarket-clob-v2-playground) &middot; [15-Tool AI Playground](https://huggingface.co/spaces/Moni73/defi-agent-tools-playground)
   - Open Datasets: [Moni73/polymarket-whale-uma-perps-snapshot](https://huggingface.co/datasets/Moni73/polymarket-whale-uma-perps-snapshot) &middot; [Moni73/solana-rug-safety-and-defi-funding-snapshot](https://huggingface.co/datasets/Moni73/solana-rug-safety-and-defi-funding-snapshot)
 - **Official MCP Registry Servers**:
+  - `io.github.adityawirawan002/defi-agent-tools` (`npx -y @moni73/defi-agent-tools`) — all 15 non-custodial DeFi tools over stdio MCP
   - `io.github.adityawirawan002/sharp-polymarket` (`npx @moni73/sharp-poly-cli@1.4.2`) — `https://sharp.monis.dpdns.org/mcp`
   - `io.github.adityawirawan002/solana-rug-swap` (`npx @moni73/solana-rug-swap-mcp@1.0.2`) — `https://swap.monis.dpdns.org/mcp`
   - `io.github.adityawirawan002/agentroute` (`npx @moni73/swap-widget@1.1.0`) — `https://route.monis.dpdns.org/mcp`

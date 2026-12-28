@@ -412,3 +412,79 @@ export declare function createLangChainTools<TTool = unknown, TSchema = JsonSche
   toolFactory: LangChainToolFactory<TTool, TSchema>,
   options?: LangChainToolsOptions<TSchema>
 ): TTool[];
+
+export interface CreateDefiToolsOptions {
+  tools?: Array<ToolName | string>;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+  endpoints?: AdapterEndpoints;
+}
+
+export interface DefiToolEntry {
+  name: ToolName;
+  rail: ToolRail;
+  description: string;
+  inputSchema: JsonSchemaObject;
+  parameters: JsonSchemaObject;
+  execute: (args?: JsonObject) => Promise<JsonObject>;
+}
+
+export declare function resolveToolName(name: string): ToolName;
+
+export declare function createDefiTools(
+  config?: CreateDefiToolsOptions
+): DefiToolEntry[];
+
+export declare const MCP_PROTOCOL_VERSION: "2025-03-26";
+export declare const SUPPORTED_MCP_PROTOCOL_VERSIONS: readonly [
+  "2025-03-26",
+  "2024-11-05"
+];
+
+export interface McpServerConfig extends CreateDefiToolsOptions {
+  serverName?: string;
+  serverVersion?: string;
+}
+
+export interface JsonRpcRequest {
+  jsonrpc?: "2.0";
+  id?: string | number | null;
+  method: string;
+  params?: JsonObject;
+}
+
+export interface JsonRpcSuccessResponse {
+  jsonrpc: "2.0";
+  id: string | number | null;
+  result: JsonObject;
+}
+
+export interface JsonRpcErrorResponse {
+  jsonrpc: "2.0";
+  id: string | number | null;
+  error: {
+    code: number;
+    message: string;
+    data?: unknown;
+  };
+}
+
+export type JsonRpcResponse = JsonRpcSuccessResponse | JsonRpcErrorResponse;
+
+export type McpRequestHandler = (
+  message: JsonRpcRequest | JsonRpcRequest[] | unknown
+) => Promise<JsonRpcResponse | JsonRpcResponse[] | null>;
+
+export declare function createMcpRequestHandler(
+  config?: McpServerConfig
+): McpRequestHandler;
+
+export interface StdioMcpServerOptions extends McpServerConfig {
+  input?: NodeJS.ReadableStream;
+  output?: NodeJS.WritableStream;
+  errorOutput?: NodeJS.WritableStream;
+}
+
+export declare function runStdioMcpServer(
+  options?: StdioMcpServerOptions
+): Promise<void>;

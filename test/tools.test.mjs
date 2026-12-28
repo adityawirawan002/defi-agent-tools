@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
@@ -23,7 +24,9 @@ import {
   TOOL_SPECS,
   agentRouteBridgeQuote,
   agentRouteQuote,
+  createDefiTools,
   createLangChainTools,
+  createMcpRequestHandler,
   createVercelAiTools,
   dispatchTool,
   getLiveDefiFeed,
@@ -82,7 +85,7 @@ function makeMockFetch(responder) {
 }
 
 test("offline: exports exact 15 tools and valid OpenAI/Anthropic schemas", () => {
-  assert.equal(PACKAGE_VERSION, "1.3.1");
+  assert.equal(PACKAGE_VERSION, "1.4.0");
   assert.equal(DEFAULT_SHARP_PERPS_API_URL, "https://sharp.monis.dpdns.org/api/perps");
   assert.equal(Object.keys(DEFAULT_FEED_URLS).length, 6);
   assert.equal(get_live_defi_feed, getLiveDefiFeed);
@@ -936,4 +939,262 @@ test("live: getLiveDefiFeed (sharp & swap) and getSolanaVerifiedTokens smoke tes
     jup.tokens[0].execution_url,
     "https://swap.monis.dpdns.org/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
   );
+});
+
+test("offline: MCP request handler supports initialize, notifications, ping, tools/list (15 tools), tools/call & errors", async () => {
+  const { fetchImpl, calls } = makeMockFetch(({ url }) => ({
+    json: {
+      ok: true,
+      service: "sharp",
+      venue: "polymarket_perps",
+      symbol: "OPENAI-USD",
+      markets: [{ symbol: "OPENAI-USD", fundingApr: 18.4 }],
+      echoedUrl: url,
+    },
+  }));
+
+  const defiTools = createDefiTools({ fetchImpl });
+  assert.equal(defiTools.length, 15);
+  assert.deepEqual(
+    defiTools.map((t) => t.name),
+    EXPECTED_TOOLS
+  );
+
+  const handle = createMcpRequestHandler({ fetchImpl });
+
+  // initialize (2025-03-26 default & 2024-11-05 negotiation)
+  const init2025 = await handle({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: { protocolVersion: "2025-03-26", clientInfo: { name: "test", version: "1.0.0" } },
+  });
+  assert.equal(init2025.jsonrpc, "2.0");
+  assert.equal(init2025.id, 1);
+  assert.equal(init2025.result.protocolVersion, "2025-03-26");
+  assert.deepEqual(init2025.result.capabilities, { tools: {} });
+  assert.deepEqual(init2025.result.serverInfo, {
+    name: "defi-agent-tools",
+    version: PACKAGE_VERSION,
+  });
+
+  const init2024 = await handle({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "initialize",
+    params: { protocolVersion: "2024-11-05" },
+  });
+  assert.equal(init2024.result.protocolVersion, "2024-11-05");
+
+  // notifications/initialized -> no response
+  const notif = await handle({
+    jsonrpc: "2.0",
+    method: "notifications/initialized",
+  });
+  assert.equal(notif, null);
+
+  // ping -> {}
+  const ping = await handle({ jsonrpc: "2.0", id: 3, method: "ping" });
+  assert.deepEqual(ping, { jsonrpc: "2.0", id: 3, result: {} });
+
+  // tools/list -> exact 15 tools matching TOOL_SPECS
+  const listed = await handle({ jsonrpc: "2.0", id: 4, method: "tools/list" });
+  assert.equal(listed.jsonrpc, "2.0");
+  assert.equal(listed.id, 4);
+  assert.equal(listed.result.tools.length, 15);
+  assert.deepEqual(
+    listed.result.tools.map((t) => t.name),
+    EXPECTED_TOOLS
+  );
+  for (let i = 0; i < TOOL_SPECS.length; i++) {
+    assert.equal(listed.result.tools[i].name, TOOL_SPECS[i].name);
+    assert.equal(listed.result.tools[i].description, TOOL_SPECS[i].description);
+    assert.deepEqual(listed.result.tools[i].inputSchema, TOOL_SPECS[i].parameters);
+  }
+
+  // tools/call -> mock execution returning structuredContent + text content + isError: false
+  const callRes = await handle({
+    jsonrpc: "2.0",
+    id: 5,
+    method: "tools/call",
+    params: {
+      name: "polymarketPerpsFunding",
+      arguments: { symbol: "OPENAI-USD" },
+    },
+  });
+  assert.equal(callRes.jsonrpc, "2.0");
+  assert.equal(callRes.id, 5);
+  assert.equal(callRes.result.isError, false);
+  assert.equal(callRes.result.structuredContent.ok, true);
+  assert.equal(callRes.result.structuredContent.symbol, "OPENAI-USD");
+  assert.equal(callRes.result.content[0].type, "text");
+  assert.deepEqual(JSON.parse(callRes.result.content[0].text), callRes.result.structuredContent);
+  assert.equal(calls.length, 1);
+
+  // tools/call -> snake_case alias works too
+  const aliasRes = await handle({
+    jsonrpc: "2.0",
+    id: 6,
+    method: "tools/call",
+    params: {
+      name: "polymarket_perps_funding",
+      arguments: { symbol: "OPENAI-USD" },
+    },
+  });
+  assert.equal(aliasRes.result.isError, false);
+  assert.equal(aliasRes.result.structuredContent.symbol, "OPENAI-USD");
+
+  // tools/call -> unknown tool returns JSON-RPC -32602 error
+  const unknownTool = await handle({
+    jsonrpc: "2.0",
+    id: 7,
+    method: "tools/call",
+    params: { name: "nonExistentDefiTool", arguments: {} },
+  });
+  assert.equal(unknownTool.error.code, -32602);
+  assert.match(unknownTool.error.message, /Unknown tool/);
+
+  // tools/call -> invalid non-object arguments returns JSON-RPC -32602 error
+  const badArgs = await handle({
+    jsonrpc: "2.0",
+    id: 8,
+    method: "tools/call",
+    params: { name: "polymarketWhales", arguments: ["bad"] },
+  });
+  assert.equal(badArgs.error.code, -32602);
+
+  // tools/call -> tool exception returns clean isError: true MCP payload (never throws)
+  const failingHandle = createMcpRequestHandler({
+    fetchImpl: async () => {
+      throw new Error("simulated upstream outage");
+    },
+  });
+  const failRes = await failingHandle({
+    jsonrpc: "2.0",
+    id: 9,
+    method: "tools/call",
+    params: { name: "polymarketWhales", arguments: {} },
+  });
+  assert.equal(failRes.result.isError, true);
+  assert.equal(failRes.result.structuredContent.ok, false);
+  assert.match(failRes.result.structuredContent.error, /simulated upstream outage/);
+
+  // unknown method & invalid request
+  const unknownMethod = await handle({ jsonrpc: "2.0", id: 10, method: "resources/list" });
+  assert.equal(unknownMethod.error.code, -32601);
+  const invalidReq = await handle("not-an-object");
+  assert.equal(invalidReq.error.code, -32600);
+});
+
+test("offline: bin/mcp.mjs subprocess supports --version, --help, and stdio JSON-RPC initialize + tools/list", async () => {
+  const binPath = resolve(__dirname, "../bin/mcp.mjs");
+
+  const runCli = (args, stdinText = null) =>
+    new Promise((resolvePromise, rejectPromise) => {
+      const child = spawn(process.execPath, [binPath, ...args], {
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", (d) => {
+        stdout += d;
+      });
+      child.stderr.on("data", (d) => {
+        stderr += d;
+      });
+      child.on("error", rejectPromise);
+      child.on("close", (code) => resolvePromise({ code, stdout, stderr }));
+      if (stdinText !== null) {
+        child.stdin.write(stdinText);
+      }
+      child.stdin.end();
+    });
+
+  // --version
+  const ver = await runCli(["--version"]);
+  assert.equal(ver.code, 0);
+  assert.equal(ver.stderr, "");
+  assert.match(ver.stdout, new RegExp(`@moni73/defi-agent-tools v${PACKAGE_VERSION.replace(/\./g, "\\.")}`));
+
+  // --help
+  const help = await runCli(["--help"]);
+  assert.equal(help.code, 0);
+  assert.equal(help.stderr, "");
+  assert.match(help.stdout, /npx -y @moni73\/defi-agent-tools/);
+  assert.match(help.stdout, /Tools \(15\)/);
+
+  // stdio MCP JSON-RPC 2.0 session: initialize -> notifications/initialized -> ping -> tools/list
+  const messages = [
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", clientInfo: { name: "stdio-test", version: "1.0.0" } },
+    }),
+    JSON.stringify({
+      jsonrpc: "2.0",
+      method: "notifications/initialized",
+    }),
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "ping",
+    }),
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/list",
+    }),
+  ].join("\n") + "\n";
+
+  const stdioRes = await runCli([], messages);
+  assert.equal(stdioRes.code, 0);
+  assert.equal(stdioRes.stderr, "");
+  const lines = stdioRes.stdout
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0].id, 1);
+  assert.equal(lines[0].result.protocolVersion, "2025-03-26");
+  assert.equal(lines[0].result.serverInfo.name, "defi-agent-tools");
+  assert.equal(lines[0].result.serverInfo.version, PACKAGE_VERSION);
+  assert.deepEqual(lines[1], { jsonrpc: "2.0", id: 2, result: {} });
+  assert.equal(lines[2].id, 3);
+  assert.equal(lines[2].result.tools.length, 15);
+  assert.deepEqual(
+    lines[2].result.tools.map((t) => t.name),
+    EXPECTED_TOOLS
+  );
+});
+
+test("offline: package.json and server.json MCP Registry metadata are aligned", () => {
+  const pkgJson = JSON.parse(readFileSync(resolve(__dirname, "../package.json"), "utf8"));
+  const serverJson = JSON.parse(readFileSync(resolve(__dirname, "../server.json"), "utf8"));
+
+  assert.equal(pkgJson.version, PACKAGE_VERSION);
+  assert.equal(pkgJson.mcpName, "io.github.adityawirawan002/defi-agent-tools");
+  assert.equal(pkgJson.bin["defi-agent-tools"], "./bin/mcp.mjs");
+  assert.equal(pkgJson.bin["defi-agent-tools-mcp"], "./bin/mcp.mjs");
+  assert.ok(pkgJson.files.includes("bin/"));
+  assert.ok(pkgJson.files.includes("server.json"));
+
+  assert.equal(
+    serverJson.$schema,
+    "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
+  );
+  assert.equal(serverJson.name, pkgJson.mcpName);
+  assert.equal(serverJson.version, pkgJson.version);
+  assert.ok(serverJson.description.length <= 100);
+  assert.equal(serverJson.websiteUrl, "https://adityawirawan002.github.io/defi-agent-tools/");
+  assert.equal(serverJson.repository.url, "https://github.com/adityawirawan002/defi-agent-tools");
+  assert.equal(serverJson.repository.source, "github");
+  assert.equal(serverJson.packages[0].registryType, "npm");
+  assert.equal(serverJson.packages[0].identifier, "@moni73/defi-agent-tools");
+  assert.equal(serverJson.packages[0].version, pkgJson.version);
+  assert.equal(serverJson.packages[0].transport.type, "stdio");
 });

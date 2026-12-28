@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.adityawirawan002/defi-agent-tools",
+  "title": "DeFi Agent Tools — 15-Tool Non-Custodial DeFi & Prediction Market MCP",
+  "description": "15 keyless DeFi tools: Polymarket, Perps, Funding Arb, Kalshi, Solana Rug-Shield & 59-chain.",
+  "version": "1.4.0",
+  "websiteUrl": "https://adityawirawan002.github.io/defi-agent-tools/",
+  "repository": {
+    "url": "https://github.com/adityawirawan002/defi-agent-tools",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@moni73/defi-agent-tools",
+      "version": "1.4.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
